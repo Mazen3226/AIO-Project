@@ -1,0 +1,6 @@
+{
+  "speak": true,
+  "lcd": true,
+  "minConfidence": 0.7,
+  "speakUnknown": false
+}
