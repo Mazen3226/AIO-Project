@@ -163,7 +163,17 @@ void showResult(const String &word) {
   if (word == "Unknown") {
     lcdLines("Unknown", "Gesture");
   } else {
-    lcdLines("Detected:", word);
+    int bar = word.indexOf('|');
+    if (bar >= 0) {
+      lcdLines(word.substring(0, bar), word.substring(bar + 1));
+    } else if (word.length() > 16) {
+      int splitIdx = 16;
+      int spaceIdx = word.lastIndexOf(' ', 16);
+      if (spaceIdx > 0) splitIdx = spaceIdx;
+      lcdLines(word.substring(0, splitIdx), word.substring(splitIdx + 1));
+    } else {
+      lcdLines("Detected:", word);
+    }
   }
   resultUntil = millis() + RESULT_TIME;
 }

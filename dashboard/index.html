@@ -1163,25 +1163,61 @@ Waiting...      </div>
     'Muhammad': 'محمد',
     'Reem': 'ريم',
     'Thanks': 'شكراً',
+    'Thank you': 'شكراً جزيلاً',
+    'Doctor': 'طبيب',
+    'Help': 'مساعدة',
+    'Yes': 'نعم',
+    'No': 'لا',
+    'Please': 'من فضلك',
+    'Nice to meet you': 'تشرفت بمعرفتك',
+    'Good morning': 'صباح الخير',
+    'I need help': 'أحتاج مساعدة',
     'Unknown': 'غير معروف',
     'Unknown gesture': 'إشارة غير معروفة'
   };
   const GESTURE_REV_MAP = {
-    'مرحباً': 'Hi',
+    'مرحباً': 'Hello',
     'أنا': 'I am',
     'محمد': 'Mohamed',
     'ريم': 'Reem',
     'شكراً': 'Thanks',
+    'شكراً جزيلاً': 'Thank you',
+    'طبيب': 'Doctor',
+    'مساعدة': 'Help',
+    'نعم': 'Yes',
+    'لا': 'No',
+    'من فضلك': 'Please',
+    'تشرفت بمعرفتك': 'Nice to meet you',
+    'صباح الخير': 'Good morning',
+    'أحتاج مساعدة': 'I need help',
     'غير معروف': 'Unknown',
     'إشارة غير معروفة': 'Unknown gesture'
   };
 
-  function translateWord(word, targetLang) {
-    if (!word) return '';
+  function translateWord(text, targetLang) {
+    if (!text) return '';
+    const str = String(text).trim();
     if (targetLang === 'ar') {
-      return GESTURE_MAP[word] || word;
+      if (GESTURE_MAP[str]) return GESTURE_MAP[str];
+      let result = str;
+      const keys = Object.keys(GESTURE_MAP).sort((a, b) => b.length - a.length);
+      for (const k of keys) {
+        if (result.includes(k)) {
+          const regex = new RegExp('\\b' + k + '\\b', 'gi');
+          result = result.replace(regex, GESTURE_MAP[k]);
+        }
+      }
+      return result;
     } else {
-      return GESTURE_REV_MAP[word] || word;
+      if (GESTURE_REV_MAP[str]) return GESTURE_REV_MAP[str];
+      let result = str;
+      const keys = Object.keys(GESTURE_REV_MAP).sort((a, b) => b.length - a.length);
+      for (const k of keys) {
+        if (result.includes(k)) {
+          result = result.split(k).join(GESTURE_REV_MAP[k]);
+        }
+      }
+      return result;
     }
   }
 
@@ -1774,6 +1810,17 @@ Waiting...      </div>
     $('optUnknown').checked = o.speakUnknown;
     $('optMinConf').value = o.minConfidence;
     $('minConfText').textContent = Math.round(o.minConfidence * 100) + '%';
+    if (o.mode === 'word') {
+      sentenceEngine.enabled = false;
+      $('modeSentenceBtn').classList.remove('active');
+      $('modeWordBtn').classList.add('active');
+      $('sentenceContainer').style.display = 'none';
+    } else if (o.mode === 'sentence') {
+      sentenceEngine.enabled = true;
+      $('modeSentenceBtn').classList.add('active');
+      $('modeWordBtn').classList.remove('active');
+      $('sentenceContainer').style.display = 'block';
+    }
   }
 
   function renderSpeaker() {
@@ -1821,6 +1868,7 @@ Waiting...      </div>
     const list = [
       { en: 'Hello', ar: 'مرحباً' },
       { en: 'I am', ar: 'أنا' },
+      { en: 'Mohamed', ar: 'محمد' },
       { en: 'Reem', ar: 'ريم' },
       { en: 'Thanks', ar: 'شكراً' }
     ];
@@ -1918,13 +1966,14 @@ Waiting...      </div>
       }
 
       const avgConf = this.buffer.reduce((acc, b) => acc + (b.conf || 1), 0) / this.buffer.length;
+      const shouldSpeak = browserSpeak || laptopSpeak;
       S.history.unshift({
         text: fullSentence,
         displayText: fullSentence,
         confidence: avgConf,
         source: isAr ? 'جملة كاملة' : 'sentence',
         spoken: shouldSpeak,
-        lcdSent: false,
+        lcdSent: ($('optLcd') && $('optLcd').checked),
         at: Date.now()
       });
       S.history = S.history.slice(0, 30);
@@ -1933,8 +1982,19 @@ Waiting...      </div>
         '<span class="muted">' + (h.confidence === null || h.confidence === undefined ? h.source : Math.round(h.confidence * 100) + '%') + '</span></li>').join('');
 
       if ($('lcd')) {
-        const lcdLine = fullSentence.substring(0, 16);
-        $('lcd').textContent = 'SignSpeaker:\n' + lcdLine;
+        let lcdL1 = 'SignSpeaker:';
+        let lcdL2 = fullSentence.substring(0, 16);
+        if (fullSentence.length > 16) {
+          let splitIdx = 16;
+          const spaceIdx = fullSentence.lastIndexOf(' ', 16);
+          if (spaceIdx > 0) splitIdx = spaceIdx;
+          lcdL1 = fullSentence.substring(0, splitIdx).trim();
+          lcdL2 = fullSentence.substring(splitIdx).trim().substring(0, 16);
+        } else if (fullSentence.includes(' ')) {
+          lcdL1 = fullSentence;
+          lcdL2 = isAr ? 'اكتملت الجملة' : 'Sentence Complete';
+        }
+        $('lcd').textContent = lcdL1 + '\n' + lcdL2;
       }
 
       this.buffer = [];
@@ -1992,6 +2052,7 @@ Waiting...      </div>
   };
 
   function renderOutput(o) {
+    const isSentence = o.source === 'sentence';
     const displayWord = (currentLang === 'ar') ? translateWord(o.text, 'ar') : translateWord(o.text, 'en');
     const w = $('bigWord');
     w.textContent = displayWord;
@@ -2000,17 +2061,22 @@ Waiting...      </div>
     $('confBar').style.width = conf === null || conf === undefined ? (o.known ? '100%' : '0') : Math.round(conf * 100) + '%';
     const confPrefix = currentLang === 'ar' ? 'نسبة الثقة ' : 'confidence ';
     $('confText').textContent = conf === null || conf === undefined ? (currentLang === 'ar' ? 'نسبة الثقة غير متوفرة (' + o.source + ')' : 'confidence n/a (' + o.source + ')') : confPrefix + Math.round(conf * 100) + '%';
-    $('predSource').textContent = o.source === 'model' ? (currentLang === 'ar' ? 'النموذج المدرب' : 'trained model') : o.source === 'rules' ? (currentLang === 'ar' ? 'القواعد المدمجة' : 'built-in rules') : o.source;
+    $('predSource').textContent = isSentence ? (currentLang === 'ar' ? 'جملة مجمعة' : 'composed sentence') : o.source === 'model' ? (currentLang === 'ar' ? 'النموذج المدرب' : 'trained model') : o.source === 'rules' ? (currentLang === 'ar' ? 'القواعد المدمجة' : 'built-in rules') : o.source;
     $('predDetail').textContent = (o.spoken ? (currentLang === 'ar' ? '🔊 ناطق مراهق  ' : '🔊 teenager voice  ') : '') + (o.lcdSent ? (currentLang === 'ar' ? '▤ شاشة LCD' : '▤ LCD') : '');
-    S.history.unshift(Object.assign({}, o, { displayText: displayWord }));
-    S.history = S.history.slice(0, 30);
-    $('history').innerHTML = S.history.map(h =>
-      '<li><span class="t">' + fmtTime(h.at) + '</span><span class="w">' + esc(h.displayText || h.text) + '</span>' +
-      '<span class="muted">' + (h.confidence === null || h.confidence === undefined ? h.source : Math.round(h.confidence * 100) + '%') + '</span></li>').join('');
 
-    const shouldSpeak = o.spoken || ($('optBrowserSpeak') && $('optBrowserSpeak').checked);
-    if (shouldSpeak && (o.text !== 'Unknown' || ($('optUnknown') && $('optUnknown').checked))) {
-      speakTeenager(displayWord, currentLang);
+    if (sentenceEngine.enabled && !isSentence && o.source !== 'test') {
+      sentenceEngine.addWord(o.text, o.confidence, o.source);
+    } else {
+      S.history.unshift(Object.assign({}, o, { displayText: displayWord }));
+      S.history = S.history.slice(0, 30);
+      $('history').innerHTML = S.history.map(h =>
+        '<li><span class="t">' + fmtTime(h.at) + '</span><span class="w">' + esc(h.displayText || h.text) + '</span>' +
+        '<span class="muted">' + (h.confidence === null || h.confidence === undefined ? h.source : Math.round(h.confidence * 100) + '%') + '</span></li>').join('');
+
+      const shouldSpeak = o.spoken || ($('optBrowserSpeak') && $('optBrowserSpeak').checked);
+      if (shouldSpeak && (o.text !== 'Unknown' || ($('optUnknown') && $('optUnknown').checked))) {
+        speakTeenager(displayWord, currentLang);
+      }
     }
   }
 

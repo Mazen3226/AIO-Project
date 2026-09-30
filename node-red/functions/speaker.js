@@ -21,11 +21,13 @@ const SCRIPT = [
     '  if ($line.StartsWith("RATE:")) { $s.Rate = [int]$line.Substring(5); continue }',
     '  $s.SpeakAsyncCancelAll()',
     '  try {',
+    '    $hasAr = [regex]::IsMatch($line, "[\u0600-\u06FF]")',
+    '    $lang = if ($hasAr) { "ar-SA" } else { "en-US" }',
     '    $esc = [System.Security.SecurityElement]::Escape($line)',
-    '    $xml = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\"><prosody pitch=\"+35%\" rate=\"+10%\">" + $esc + "</prosody></speak>"',
+    '    $xml = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"" + $lang + "\"><prosody pitch=\"+35%\" rate=\"+10%\">" + $esc + "</prosody></speak>"',
     '    [void]$s.SpeakSsmlAsync($xml)',
     '  } catch {',
-    '    [void]$s.SpeakAsync($line)',
+    '    try { [void]$s.SpeakAsync($line) } catch {}',
     '  }',
     '}'
 ].join('\n');

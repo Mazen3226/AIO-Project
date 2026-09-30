@@ -6,7 +6,7 @@
 // Out 1: LCD line -> Serial Manager   Out 2: text -> Speaker   Out 3: dashboard events
 
 const FILE = path.join(env.get('GLOVE_DIR'), 'data', 'output.json');
-const DEFAULTS = { speak: true, lcd: true, minConfidence: 0.55, speakUnknown: false };
+const DEFAULTS = { speak: true, lcd: true, minConfidence: 0.55, speakUnknown: false, mode: 'sentence' };
 
 let cfg = context.get('cfg');
 if (!cfg) {
@@ -20,14 +20,28 @@ function settingsEvent() {
     return { topic: 'outputSettings', payload: cfg };
 }
 
+function formatLcdSentence(text) {
+    const s = String(text || '').trim();
+    if (s.length <= 16) return s;
+    let splitIdx = 16;
+    const spaceIdx = s.lastIndexOf(' ', 16);
+    if (spaceIdx > 0) splitIdx = spaceIdx;
+    const l1 = s.substring(0, splitIdx).trim();
+    const l2 = s.substring(splitIdx).trim().substring(0, 16);
+    return l1 + '|' + l2;
+}
+
 if (msg.topic === 'prediction') {
     const p = msg.payload;
     const confident = p.confidence === null || p.confidence >= cfg.minConfidence;
     const text = p.known && confident ? p.label : 'Unknown';
     const isUnknown = text === 'Unknown';
 
-    const lcd = cfg.lcd ? { topic: 'write', payload: 'W,' + text } : null;
-    const speak = cfg.speak && (!isUnknown || cfg.speakUnknown)
+    // In word mode, immediately send to LCD and laptop speaker.
+    // In sentence mode, defer speech/LCD until sentence is finalized by dashboard.
+    const isWordMode = cfg.mode === 'word';
+    const lcd = (cfg.lcd && isWordMode) ? { topic: 'write', payload: 'W,' + text } : null;
+    const speak = (cfg.speak && isWordMode && (!isUnknown || cfg.speakUnknown))
         ? { topic: 'say', payload: isUnknown ? 'Unknown gesture' : text } : null;
 
     const ui = {
@@ -44,6 +58,7 @@ if (msg.topic === 'cmd') {
         if ('speak' in n) cfg.speak = !!n.speak;
         if ('lcd' in n) cfg.lcd = !!n.lcd;
         if ('speakUnknown' in n) cfg.speakUnknown = !!n.speakUnknown;
+        if ('mode' in n) cfg.mode = n.mode === 'word' ? 'word' : 'sentence';
         if ('minConfidence' in n) {
             const v = parseFloat(n.minConfidence);
             if (isFinite(v)) cfg.minConfidence = Math.min(1, Math.max(0, v));
@@ -52,21 +67,34 @@ if (msg.topic === 'cmd') {
         return [null, null, settingsEvent()];
     }
     if (c.cmd === 'testOutput') {
-        const text = String(c.text || 'Hello').substring(0, 16);
+        const text = String(c.text || 'Hello').trim();
+        const lcdText = formatLcdSentence(text);
         return [
-            cfg.lcd ? { topic: 'write', payload: 'W,' + text } : null,
+            cfg.lcd ? { topic: 'write', payload: 'W,' + lcdText } : null,
             cfg.speak ? { topic: 'say', payload: text } : null,
-            { topic: 'output', payload: { text, label: text, known: true, confidence: null, source: 'test', spoken: cfg.speak, lcdSent: cfg.lcd, at: Date.now() } }
+            { topic: 'output', payload: { text, label: text, known: true, confidence: 1.0, source: 'test', spoken: cfg.speak, lcdSent: cfg.lcd, at: Date.now() } }
         ];
     }
     if (c.cmd === 'speakSentence' || c.cmd === 'say') {
         const text = String(c.text || '').trim();
-        const lcdText = text.substring(0, 16);
-        return [
-            cfg.lcd ? { topic: 'write', payload: 'W,' + lcdText } : null,
-            { topic: 'say', payload: text },
-            null
-        ];
+        if (!text) return null;
+        const lcdText = formatLcdSentence(text);
+        const lcd = cfg.lcd ? { topic: 'write', payload: 'W,' + lcdText } : null;
+        const speak = cfg.speak ? { topic: 'say', payload: text } : null;
+        const ui = {
+            topic: 'output',
+            payload: {
+                text,
+                label: text,
+                known: true,
+                confidence: 1.0,
+                source: 'sentence',
+                spoken: !!speak,
+                lcdSent: !!lcd,
+                at: Date.now()
+            }
+        };
+        return [lcd, speak, ui];
     }
     if (c.cmd === 'status') return [null, null, settingsEvent()];
 }

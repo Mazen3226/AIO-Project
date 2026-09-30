@@ -49,6 +49,8 @@ switch (c.cmd) {
 
     case 'outputSettings':
     case 'testOutput':
+    case 'speakSentence':
+    case 'say':
         out[3] = cmd(c); break;
 
     case 'voice':

@@ -102,7 +102,19 @@ function handleLine(line) {
 function trackLcd(line) {
     if (line.startsWith('W,')) {
         const w = line.substring(2);
-        st.lcd = w === 'Unknown' ? ['Unknown', 'Gesture'] : ['Detected:', w];
+        if (w === 'Unknown') {
+            st.lcd = ['Unknown', 'Gesture'];
+        } else if (w.includes('|')) {
+            const parts = w.split('|');
+            st.lcd = [parts[0] || '', parts[1] || ''];
+        } else if (w.length > 16) {
+            let splitIdx = 16;
+            const spaceIdx = w.lastIndexOf(' ', 16);
+            if (spaceIdx > 0) splitIdx = spaceIdx;
+            st.lcd = [w.substring(0, splitIdx).trim(), w.substring(splitIdx + 1).trim().substring(0, 16)];
+        } else {
+            st.lcd = ['Detected:', w];
+        }
         st.lcdAt = Date.now();
     } else if (line.startsWith('L,')) {
         const rest = line.substring(2).split('|');
