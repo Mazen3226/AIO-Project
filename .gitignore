@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Environment and secrets
+*.env
+*.env.local
+firmware/**/secrets.h
+!firmware/**/secrets.example.h
+
+# Scratch & Temporary files
+scratch/
+*.tmp
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.suo
+*.user
