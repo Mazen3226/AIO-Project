@@ -48,6 +48,7 @@ Developed under the strategic partnership of **STA (Smart Technology Academy)** 
 - **Sentence Mode**: Seamlessly chains multiple gestures (e.g. `Hi` → `I am` → `Mohamed`) into a complete sentence (`Hi I am Mohamed`).
 - **Smart Pause Detection**: An animated progress bar tracks quiet duration; when you pause signing, the entire sentence is automatically spoken in one fluent statement.
 - **Word Mode**: Traditional word-by-word instant speech and LCD feedback.
+- **Mode Persistence**: Active mode (word/sentence) is persisted in output.json and re-applied on dashboard reconnect.
 - **Manual Overrides**: Instant **"Speak Now"** and **"Clear"** controls.
 
 ### 3. 🎙️ Natural Youthful / Teenager Voice
@@ -59,6 +60,12 @@ Developed under the strategic partnership of **STA (Smart Technology Academy)** 
 - **Delete Words from Dashboard**: Select any word chip and click the inline delete badge (`×`) or the dedicated **"🗑️ Delete Word"** button.
 - **Safe Two-Click Confirmation**: Inline buttons switch to an armed pulsing red confirmation state before permanent execution.
 - **Full Backend Purge**: Deleting a word permanently removes its label, deletes all corresponding raw samples from `dataset.json`, and **automatically retrains the AI model without the deleted word** (eliminating ghost predictions).
+
+### 7. Smart LCD Two-Line Sentence Display
+- **formatLcdSentence()** in output.js: splits phrases longer than 16 chars at word boundary, sends as Line1|Line2 to firmware.
+- **receiver.ino showResult()**: parses the pipe delimiter and calls lcdLines(l1, l2) for clean 2-row display.
+- **lcdSent flag** now correctly reflects optLcd checkbox state.
+- **testOutput** now passes confidence: 1.0.
 
 ### 5. 🎯 Selective Sensor Training Modes (Dual, Gyro Only, Flex Only)
 Choose which physical sensors train the AI model:
@@ -134,7 +141,7 @@ Open the dashboard and select your data source in the **Connection** panel:
 │   └── functions/            # Modular flow scripts
 │       ├── dataset-model.js  # k-NN AI classifier, training modes, and dataset management
 │       ├── gesture-engine.js # Segmentation, flex motion thresholds & calibration
-│       ├── output.js         # Prediction routing to LCD & Speaker
+│       ├── output.js         # Prediction routing (word/sentence mode, smart 2-line LCD wrap)
 │       ├── speaker.js        # Backend Windows OneCore / SAPI voice synthesizer
 │       ├── serial-manager.js # Serial / Simulator / MQTT connection manager
 │       ├── ui-router.js      # WebSocket dashboard command dispatcher
@@ -142,6 +149,7 @@ Open the dashboard and select your data source in the **Connection** panel:
 ├── data/
 │   ├── dataset.json          # Recorded gesture samples
 │   ├── model.json            # Trained k-NN model vectors & normalization parameters
+│   └── raw/                  # Raw per-session CSV glove sensor logs
 │   └── settings.json         # Engine segmentation thresholds & calibration
 ├── Logos/                    # High-res STA and AIO partnership logos
 ├── mqtt/                     # Local broker configurations and launch scripts
