@@ -40,7 +40,10 @@ if (!st.mqtt.receiver) st.mqtt.receiver = 'unknown';
 const RX_CMD = 'signspeaker/receiver/cmd';
 
 function receiverOnline() {
-    return st.mqtt.link === 'connected' && st.mqtt.receiver === 'online';
+    if (st.mqtt.link !== 'connected') return false;
+    if (st.mqtt.receiver === 'online') return true;
+    if (st.mqtt.lastRx && (Date.now() - st.mqtt.lastRx < 15000)) return true;
+    return false;
 }
 
 function saveWanted() {
@@ -127,7 +130,7 @@ function write(line) {
     line = String(line).replace(/[\r\n]/g, ' ');
     if (line !== 'H') trackLcd(line);
     if (st.port && st.port.isOpen) st.port.write(line + '\n');
-    if (receiverOnline()) node.send([null, null, { topic: RX_CMD, payload: line }]);
+    if (st.mqtt.link === 'connected') node.send([null, null, { topic: RX_CMD, payload: line }]);
 }
 
 // ---------- simulator: synthetic glove data for testing without hardware ----------
@@ -277,6 +280,7 @@ if (typeof msg.topic === 'string' && msg.topic.startsWith('signspeaker/glove/'))
 // Receiver (LCD) over Wi-Fi.
 if (typeof msg.topic === 'string' && msg.topic.startsWith('signspeaker/receiver/')) {
     const text = String(msg.payload).trim();
+    st.mqtt.lastRx = Date.now();
     if (msg.topic.endsWith('/status')) {
         const was = st.mqtt.receiver;
         st.mqtt.receiver = text || 'unknown';  // empty = retained status cleared
@@ -289,7 +293,16 @@ if (typeof msg.topic === 'string' && msg.topic.startsWith('signspeaker/receiver/
         }
         sendStatus();
     } else if (msg.topic.endsWith('/info')) {
+        if (st.mqtt.receiver !== 'online') {
+            st.mqtt.receiver = 'online';
+            sendStatus();
+        }
         node.send([{ topic: 'device', payload: 'Receiver: ' + text }, null]);
+    } else {
+        if (st.mqtt.receiver !== 'online') {
+            st.mqtt.receiver = 'online';
+            sendStatus();
+        }
     }
     return null;
 }
@@ -302,9 +315,12 @@ switch (msg.topic) {
         st.count = 0;
         st.rateAt = now;
         // Heartbeat = "the laptop is handling recognition", so the receiver stops its own
-        // rules. Only while a data source is connected, over USB and/or MQTT.
-        if (st.port || (st.path && receiverOnline())) write('H');
+        // rules. Keep alive whenever a port is open or MQTT broker is connected.
+        if (st.port || st.mqtt.link === 'connected') write('H');
         if (now - st.lcdAt > 2000 && st.statusLcd) st.lcd = st.statusLcd;
+        if (st.mqtt.receiver === 'online' && st.mqtt.lastRx && (now - st.mqtt.lastRx > 20000)) {
+            st.mqtt.receiver = 'unknown';
+        }
         if (now - st.lastList > 3000) refreshPorts();
         // Auto-(re)connect to the chosen port when it appears.
         if (st.want && !st.path && now - st.lastRetry > 3000) {

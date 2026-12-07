@@ -61,12 +61,6 @@ Developed under the strategic partnership of **STA (Smart Technology Academy)** 
 - **Safe Two-Click Confirmation**: Inline buttons switch to an armed pulsing red confirmation state before permanent execution.
 - **Full Backend Purge**: Deleting a word permanently removes its label, deletes all corresponding raw samples from `dataset.json`, and **automatically retrains the AI model without the deleted word** (eliminating ghost predictions).
 
-### 7. Smart LCD Two-Line Sentence Display
-- **formatLcdSentence()** in output.js: splits phrases longer than 16 chars at word boundary, sends as Line1|Line2 to firmware.
-- **receiver.ino showResult()**: parses the pipe delimiter and calls lcdLines(l1, l2) for clean 2-row display.
-- **lcdSent flag** now correctly reflects optLcd checkbox state.
-- **testOutput** now passes confidence: 1.0.
-
 ### 5. 🎯 Selective Sensor Training Modes (Dual, Gyro Only, Flex Only)
 Choose which physical sensors train the AI model:
 - **Dual (Gyro + Flex)** *(Default)*: 112 features (wrist motion trajectory + 5 finger bend shapes). Best for full vocabulary with distinct hand shapes and motions.
@@ -79,6 +73,16 @@ Choose which physical sensors train the AI model:
 - **Sensitive Motion Segmentation**: Lowered movement thresholds (`flexStart: 0.08`, `flexEnd: 0.035`) ensure natural finger bending reliably triggers gestures.
 - **Robust Forward-Fill Packaging**: Multi-frame gesture packaging guarantees 100% of recorded gestures preserve all 5 flex sensor columns.
 
+### 7. 📟 Smart LCD Two-Line Sentence Display
+- **`formatLcdSentence()`** in `output.js`: splits phrases longer than 16 chars at word boundary, sends as `Line1|Line2` to firmware.
+- **`receiver.ino` `showResult()`**: parses the pipe delimiter and calls `lcdLines(l1, l2)` for clean 2-row display.
+- **`lcdSent` flag**: reflects `optLcd` checkbox state; `testOutput` passes `confidence: 1.0`.
+
+### 8. 📡 Resilient Multi-Network Wi-Fi & Low-Latency MQTT
+- **Multi-Network Wi-Fi Scanning**: Both `sender.ino` and `receiver.ino` scan `KNOWN_NETWORKS`, connect to the strongest available SSID with its mapped `mqttHost`, and automatically retry if disconnected (`15s` on receiver, `20s` on sender).
+- **Low-Latency Streaming**: `TCP_NODELAY` (`net.setNoDelay(true)`) disables Nagle buffering, `keepAlive` is set to `30s`, and the sender maintains a drift-free 25 Hz loop (`FLEX_OVERSAMPLE = 4`).
+- **Active Receiver Heartbeat**: Receiver publishes `online` to `signspeaker/receiver/status` every 3s, and Node-RED tracks `lastRx` for reliable online status.
+
 ---
 
 ## 🚀 Getting Started
@@ -86,19 +90,26 @@ Choose which physical sensors train the AI model:
 ### Prerequisites
 - Node.js (v18+)
 - Node-RED (`npm install -g node-red`)
-- Mosquitto or Aedes MQTT Broker (`npx aedes-cli` or local broker)
+- Mosquitto or Aedes MQTT Broker (`npx aedes-cli` fallback built into `mqtt\start-broker.cmd`)
+
+### Quick Launch (One-Click)
+Run `start-system.cmd` from the project root to automatically start the MQTT broker, launch Node-RED, and open the SignSpeaker cockpit in your browser.
 
 ### 1. Launch MQTT Broker
 ```cmd
 mqtt\start-broker.cmd
 ```
-*Broker runs on `0.0.0.0:1883` with credentials defined in `mqtt/credentials.env`.*
+*Starts Mosquitto if installed, otherwise launches the Node.js Aedes MQTT broker on `0.0.0.0:1883` using `mqtt/credentials.json`.*
 
 ### 2. Start Node-RED
 ```cmd
 node-red
 ```
-*Node-RED dashboard will be live at **http://127.0.0.1:1880/glove**.*
+*If you moved the project folder or edited `node-red/functions/*.js`, rebuild and deploy the 34-node flow:*
+```cmd
+node node-red\build-flows.js
+```
+*Cockpit is live at **http://127.0.0.1:1880/glove** (Landing page at **http://127.0.0.1:1880/glove/landing**).*
 
 ### 3. Connect Hardware or Simulator
 Open the dashboard and select your data source in the **Connection** panel:
@@ -144,15 +155,23 @@ Open the dashboard and select your data source in the **Connection** panel:
 │       ├── output.js         # Prediction routing (word/sentence mode, smart 2-line LCD wrap)
 │       ├── speaker.js        # Backend Windows OneCore / SAPI voice synthesizer
 │       ├── serial-manager.js # Serial / Simulator / MQTT connection manager
+│       ├── serve-dashboard.js# HTTP server for cockpit, landing page, images, and data downloads
 │       ├── ui-router.js      # WebSocket dashboard command dispatcher
 │       └── to-ui.js          # Event serializer for UI WebSockets
 ├── data/
 │   ├── dataset.json          # Recorded gesture samples
 │   ├── model.json            # Trained k-NN model vectors & normalization parameters
-│   └── raw/                  # Raw per-session CSV glove sensor logs
-│   └── settings.json         # Engine segmentation thresholds & calibration
+│   ├── output.json           # Persisted output mode (word/sentence)
+│   ├── serial.json           # Persisted serial port preference
+│   ├── settings.json         # Engine segmentation thresholds & calibration
+│   ├── raw/                  # Raw per-session CSV glove sensor logs
+│   └── saved/                # Saved dataset + model training snapshots
 ├── Logos/                    # High-res STA and AIO partnership logos
-├── mqtt/                     # Local broker configurations and launch scripts
+├── mqtt/                     # Local broker configurations, credentials.json, and launch scripts
+├── build_landing.js          # Landing page generator script
+├── start-system.cmd          # One-click launcher (MQTT broker + Node-RED + Cockpit)
+├── CODEBASE.md               # Complete system architecture & technical reference
+├── LANDING_PAGE_GUIDE.md     # Landing page documentation & user guide
 ├── GITHUB_CREDENTIALS.md     # Git remotes, SSH/HTTPS authentication guide
 └── README.md                 # Complete project documentation
 ```
@@ -161,6 +180,6 @@ Open the dashboard and select your data source in the **Connection** panel:
 
 ## 🔗 Repository Information
 
-- **GitHub Repository:** [STA-AIO-SignSpeaker-project](https://github.com/mo7amedmaher28-byte/STA-AIO-SignSpeaker-project)
-- **HTTPS Clone URL:** `https://github.com/mo7amedmaher28-byte/STA-AIO-SignSpeaker-project.git`
-- **SSH Clone URL:** `git@github.com:mo7amedmaher28-byte/STA-AIO-SignSpeaker-project.git`
+- **GitHub Repository:** [AIO-Project](https://github.com/MohamedMaherMoustafa/AIO-Project)
+- **HTTPS Clone URL:** `https://github.com/MohamedMaherMoustafa/AIO-Project.git`
+- **SSH Clone URL:** `git@github.com:MohamedMaherMoustafa/AIO-Project.git`

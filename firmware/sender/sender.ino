@@ -41,7 +41,7 @@
 #define WIFI_RETRY_MS 20000  // rescan this often while no known network is connected
 
 // Readings averaged per flex sensor per packet, to reduce ADC noise.
-#define FLEX_OVERSAMPLE 8
+#define FLEX_OVERSAMPLE 4
 
 #define MQTT_TOPIC_DATA "signspeaker/glove/data"
 #define MQTT_TOPIC_STATUS "signspeaker/glove/status"
@@ -143,6 +143,7 @@ bool connectWiFi() {
 
   if (best && WiFi.status() == WL_CONNECTED) {
     currentNet = best;
+    net.setNoDelay(true);  // disable Nagle's algorithm for instant telemetry delivery
     mqtt.setServer(currentNet->mqttHost, MQTT_PORT);
     Serial.printf("Wi-Fi: connected to %s, IP %s, channel %d, broker %s\n", currentNet->ssid,
                   WiFi.localIP().toString().c_str(), WiFi.channel(), currentNet->mqttHost);
@@ -221,7 +222,8 @@ void setup() {
 
   mqttClientId = "signspeaker-glove-" + WiFi.macAddress();
   mqttClientId.replace(":", "");
-  mqtt.setKeepAlive(10);
+  net.setNoDelay(true);   // disable TCP delay
+  mqtt.setKeepAlive(30);  // resilient keepalive so temporary latency does not trigger timeout
   mqtt.setSocketTimeout(2);
 
   Serial.print("Sender MAC: ");
@@ -265,5 +267,10 @@ void loop() {
                 data.gyroX, data.gyroY, data.gyroZ,
                 data.thumb, data.index, data.middle, data.ring, data.pinky);
 
-  delay(SEND_INTERVAL_MS);
+  // Maintain steady 25 Hz cadence without drift
+  static unsigned long lastLoop = 0;
+  while (millis() - lastLoop < SEND_INTERVAL_MS) {
+    delay(1);
+  }
+  lastLoop = millis();
 }

@@ -184,6 +184,9 @@ WiFiClient net;
 PubSubClient mqtt(net);
 String mqttClientId;
 unsigned long lastMqttTry = 0;
+unsigned long lastWifiTry = 0;
+#define WIFI_RETRY_MS 15000
+const char *currentMqttHost = MQTT_HOST;
 
 void info(const String &text) {
   Serial.println("I," + text);
@@ -197,29 +200,59 @@ String linkLine() {
   return "Waiting...";
 }
 
-void connectWiFi() {
+bool connectWiFi() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // modem sleep drops ESP-NOW packets
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.disconnect();
+  lastWifiTry = millis();
 
-  lcdLines("SignSpeaker", "Wi-Fi...");
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT_MS) {
-    delay(250);
+  lcdLines("SignSpeaker", "Scanning Wi-Fi..");
+  int found = WiFi.scanNetworks();
+  const KnownNetwork *best = nullptr;
+  int bestRssi = -1000;
+  for (int i = 0; i < found; i++) {
+    for (const KnownNetwork &k : KNOWN_NETWORKS) {
+      if (WiFi.SSID(i) == k.ssid && WiFi.RSSI(i) > bestRssi) {
+        best = &k;
+        bestRssi = WiFi.RSSI(i);
+      }
+    }
+  }
+  WiFi.scanDelete();
+
+  if (best) {
+    lcdLines("Wi-Fi Connecting", best->ssid);
+    Serial.printf("Wi-Fi: connecting to %s (%d dBm)\n", best->ssid, bestRssi);
+    WiFi.begin(best->ssid, best->password);
+    unsigned long start = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT_MS) {
+      delay(250);
+    }
+  } else {
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    unsigned long start = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT_MS) {
+      delay(250);
+    }
   }
 
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("I,Wi-Fi connected, IP %s, channel %d\n",
-                  WiFi.localIP().toString().c_str(), WiFi.channel());
+    if (best) currentMqttHost = best->mqttHost;
+    net.setNoDelay(true);
+    mqtt.setServer(currentMqttHost, MQTT_PORT);
+    Serial.printf("I,Wi-Fi connected, IP %s, channel %d, broker %s\n",
+                  WiFi.localIP().toString().c_str(), WiFi.channel(), currentMqttHost);
     lcdLines("Wi-Fi OK", WiFi.localIP().toString());
-    delay(800);
+    delay(500);
+    return true;
   } else {
     // Keep ESP-NOW working on the router's channel while Wi-Fi keeps retrying.
     Serial.println("I,Wi-Fi not connected (check secrets.h) - USB + ESP-NOW only, will keep retrying");
     esp_wifi_set_promiscuous(true);
     esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
     esp_wifi_set_promiscuous(false);
+    return false;
   }
 }
 
@@ -240,6 +273,7 @@ void ensureMqtt() {
   if (millis() - lastMqttTry < MQTT_RETRY_MS) return;
   lastMqttTry = millis();
 
+  net.setNoDelay(true);
   bool ok = mqtt.connect(mqttClientId.c_str(), MQTT_USER, MQTT_PASSWORD,
                          MQTT_TOPIC_STATUS, 1, true, "offline");
   if (ok) {
@@ -247,7 +281,7 @@ void ensureMqtt() {
     mqtt.publish(MQTT_TOPIC_STATUS, "online", true);
     info("SignSpeaker receiver online over Wi-Fi, IP " + WiFi.localIP().toString() + ", MAC " + WiFi.macAddress());
   } else {
-    Serial.printf("I,MQTT connect to %s:%d failed, state %d\n", MQTT_HOST, MQTT_PORT, mqtt.state());
+    Serial.printf("I,MQTT connect to %s:%d failed, state %d\n", currentMqttHost, MQTT_PORT, mqtt.state());
   }
 }
 
@@ -398,9 +432,10 @@ void setup() {
 
   mqttClientId = "signspeaker-receiver-" + WiFi.macAddress();
   mqttClientId.replace(":", "");
-  mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  net.setNoDelay(true);
+  mqtt.setServer(currentMqttHost, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);
-  mqtt.setKeepAlive(10);
+  mqtt.setKeepAlive(30);
   mqtt.setSocketTimeout(2);
   ensureMqtt();
 
@@ -411,9 +446,22 @@ void setup() {
 }
 
 void loop() {
+  // Auto-reconnect Wi-Fi if lost
+  if (WiFi.status() != WL_CONNECTED && millis() - lastWifiTry > WIFI_RETRY_MS) {
+    connectWiFi();
+  }
+
   ensureMqtt();
   mqtt.loop();
   readSerialCommands();
+
+  // Active status heartbeat to broker every 3s: ensures keepalive never expires
+  // and re-asserts online status so the dashboard never shows spurious offline
+  static unsigned long lastStatusPub = 0;
+  if (mqtt.connected() && millis() - lastStatusPub >= 3000) {
+    lastStatusPub = millis();
+    mqtt.publish(MQTT_TOPIC_STATUS, "online", true);
+  }
 
   Packet p;
   while (popPacket(p)) {

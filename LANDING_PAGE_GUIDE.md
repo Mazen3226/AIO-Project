@@ -10,28 +10,27 @@
 
 ## 📌 1. Overview & Purpose of the Landing Page
 
-The **Landing Page** (`dashboard/landing.html`) is the official front-door portal of the **SignSpeaker** smart glove project. While the [Operational Cockpit](file:///d:/DATA-1/Projects/SignSpeaker%20Project/dashboard/index.html) is designed for live hardware calibration, model training, and continuous serial/MQTT telemetry, the **Landing Page** serves a distinct presentation and onboarding role:
+The **Landing Page** (`dashboard/landing.html`) is the official front-door portal of the **SignSpeaker** smart glove project. While the [Operational Cockpit](dashboard/index.html) is designed for live hardware calibration, model training, and continuous serial/MQTT telemetry, the **Landing Page** serves a distinct presentation and onboarding role:
 
 1. **Strategic Partnership Presentation**: Tells the story of the high-impact collaboration between **Elsewedy Technical Academy (STA)** and **Arab International Optronics (AIO)**.
 2. **Interactive Hardware-Free Demonstration**: Allows evaluators, stakeholders, teachers, and visitors to test the system's gesture recognition, 3-axis waveforms, smart LCD text wrapping, and audio speech synthesis directly in their browser without requiring physical microcontrollers or sensors.
 3. **Architecture & Engineering Transparency**: Visualizes the 4-stage processing pipeline and full hardware wiring specifications (pinouts, voltages, sampling rates).
 4. **Bilingual Inclusivity (English & Arabic)**: Offers full instant internationalization with native Right-to-Left (RTL) styling and Cairo Arabic typography.
 5. **Universal Theme Support**: Provides a seamless transition between a deep-navy glassmorphism dark cockpit and an ultra-clean high-contrast light mode.
-6. **Direct Gateway to Operations**: Acts as a frictionless launchpad into the live operational cockpit at `/glove/dashboard` and the interactive flowcharts at `http://localhost:3000`.
+6. **Direct Gateway to Operations**: Acts as a frictionless launchpad into the live operational cockpit at `/glove/dashboard`.
 
 ---
 
 ## 🌐 2. Dual-Route Web Architecture
 
-Node-RED serves both the presentation landing page and the live cockpit through the central dispatcher in [serve-dashboard.js](file:///d:/DATA-1/Projects/SignSpeaker%20Project/node-red/functions/serve-dashboard.js):
+Node-RED serves both the presentation landing page and the live cockpit through the central dispatcher in [serve-dashboard.js](node-red/functions/serve-dashboard.js):
 
 ```mermaid
 graph TD
     User([🌐 Browser / Stakeholder]) --> Router{HTTP Request}
     
-    Router -->|"GET /glove<br/>GET /<br/>GET /glove/landing"| Landing["<b>Front-Door Landing Page</b><br/><i>dashboard/landing.html</i><br/>STA × AIO Story • Interactive Demo • Specs"]
+    Router -->|"GET /glove<br/>GET /glove/landing"| Landing["<b>Front-Door Landing Page</b><br/><i>dashboard/landing.html</i><br/>STA × AIO Story • Interactive Demo • Specs"]
     Router -->|"GET /glove/dashboard<br/>GET /glove?view=dashboard"| Cockpit["<b>Operational Live Cockpit</b><br/><i>dashboard/index.html</i><br/>60 FPS Canvas • Training • Model • COM/MQTT"]
-    Router -->|"GET /glove/flowcharts<br/>or Port 3000"| Studio["<b>Flowcharts Studio</b><br/><i>flowcharts/index.html</i><br/>Interactive Mermaid Diagrams & Zoom/Pan"]
 
     Landing -->|"Click 'Launch Dashboard'"| Cockpit
     Cockpit -->|"Click '← Overview'"| Landing
@@ -39,9 +38,8 @@ graph TD
 
 | Route URL | Served HTML File | Primary Audience | Key Functions |
 |---|---|---|---|
-| `http://127.0.0.1:1880/glove` or `/` | [dashboard/landing.html](file:///d:/DATA-1/Projects/SignSpeaker%20Project/dashboard/landing.html) | Evaluators, Visitors, Partners | Introduction, Partnership, Interactive Demo, Specs |
-| `http://127.0.0.1:1880/glove/dashboard` | [dashboard/index.html](file:///d:/DATA-1/Projects/SignSpeaker%20Project/dashboard/index.html) | Engineers, Glove Users | Live Gyro Traces, Training Studio, k-NN Tuning, Serial/MQTT |
-| `http://localhost:3000` or `/glove/flowcharts`| [flowcharts/index.html](file:///d:/DATA-1/Projects/SignSpeaker%20Project/flowcharts/index.html) | System Architects, Reviewers | 9 Vector Flowcharts, Zoom/Pan, Search, Diagram Export |
+| `http://127.0.0.1:1880/glove` or `/glove/landing` | [dashboard/landing.html](dashboard/landing.html) | Evaluators, Visitors, Partners | Introduction, Partnership, Interactive Demo, Specs |
+| `http://127.0.0.1:1880/glove/dashboard` | [dashboard/index.html](dashboard/index.html) | Engineers, Glove Users | Live Gyro Traces, Training Studio, k-NN Tuning, Serial/MQTT |
 
 ---
 
@@ -315,7 +313,7 @@ An industrial reference table with precise parameters:
   - Renders 3 clean color traces: Gyro X (Cyan `#38bdf8`), Gyro Y (Emerald `#10b981`), and Gyro Z (Amber `#f59e0b`).
 
 ### 5. Smart 16×2 LCD Text Wrapping Algorithm
-Simulates the exact word-wrapping algorithm used in hardware [output.js](file:///d:/DATA-1/Projects/SignSpeaker%20Project/node-red/functions/output.js):
+Simulates the exact word-wrapping algorithm used in hardware [output.js](node-red/functions/output.js):
 ```javascript
 if (displayText.length <= 16) {
   lcdL1.textContent = displayText;
@@ -346,10 +344,8 @@ Start-Process "http://127.0.0.1:1880/glove"
 # 3. Direct route to the Operational Cockpit
 Start-Process "http://127.0.0.1:1880/glove/dashboard"
 
-# 4. Launch the Interactive Flowcharts Studio
-cd "flowcharts"
-node server.js
-Start-Process "http://localhost:3000"
+# 4. Or launch the entire system (MQTT + Node-RED + Browser) in one click:
+.\start-system.cmd
 ```
 
 ---

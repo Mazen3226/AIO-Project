@@ -7,17 +7,17 @@ This document contains repository links, authentication methods, and setup guide
 ## 📌 Repository Information
 
 - **Project Name:** STA × AIO SignSpeaker Project
-- **Owner / Username:** `mo7amedmaher28-byte`
-- **Repository Name:** `STA-AIO-SignSpeaker-project`
+- **Owner / Username:** `MohamedMaherMoustafa`
+- **Repository Name:** `AIO-Project`
 
 ### Remote URLs:
 - **HTTPS URL:**
   ```text
-  https://github.com/mo7amedmaher28-byte/STA-AIO-SignSpeaker-project.git
+  https://github.com/MohamedMaherMoustafa/AIO-Project.git
   ```
 - **SSH URL:**
   ```text
-  git@github.com:mo7amedmaher28-byte/STA-AIO-SignSpeaker-project.git
+  git@github.com:MohamedMaherMoustafa/AIO-Project.git
   ```
 
 ---
@@ -43,7 +43,7 @@ This document contains repository links, authentication methods, and setup guide
    - Click **New SSH Key**, paste your key, and save.
 5. **Set Git remote to SSH:**
    ```bash
-   git remote set-url origin git@github.com:mo7amedmaher28-byte/STA-AIO-SignSpeaker-project.git
+   git remote set-url origin git@github.com:MohamedMaherMoustafa/AIO-Project.git
    ```
 6. **Test connection:**
    ```bash
@@ -61,7 +61,7 @@ This document contains repository links, authentication methods, and setup guide
    - Copy the generated token (`ghp_...`).
 2. **Set Git remote to HTTPS:**
    ```bash
-   git remote set-url origin https://github.com/mo7amedmaher28-byte/STA-AIO-SignSpeaker-project.git
+   git remote set-url origin https://github.com/MohamedMaherMoustafa/AIO-Project.git
    ```
 3. **Pushing:**
    - When prompted for **Password**, paste your **Personal Access Token** (not your GitHub account password).
@@ -78,12 +78,12 @@ git remote -v
 
 ### Switch to SSH Remote:
 ```bash
-git remote set-url origin git@github.com:mo7amedmaher28-byte/STA-AIO-SignSpeaker-project.git
+git remote set-url origin git@github.com:MohamedMaherMoustafa/AIO-Project.git
 ```
 
 ### Switch to HTTPS Remote:
 ```bash
-git remote set-url origin https://github.com/mo7amedmaher28-byte/STA-AIO-SignSpeaker-project.git
+git remote set-url origin https://github.com/MohamedMaherMoustafa/AIO-Project.git
 ```
 
 ### Push to Main Branch:

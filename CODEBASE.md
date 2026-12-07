@@ -138,14 +138,15 @@ The system supports two primary physical network topologies and one autonomous f
 
 ### 4.1 Glove Firmware: `firmware/sender/sender.ino`
 
-- **Sampling Loop**: Driven by a non-blocking `millis()` timer running every `SAMPLE_INTERVAL_MS = 40` (25 Hz).
+- **Sampling Loop**: Driven by a drift-free `millis()` timer running every `SEND_INTERVAL_MS = 40` (25 Hz) with `FLEX_OVERSAMPLE = 4` ADC averaging per packet.
 - **MPU-6050 Acquisition**: Reads raw 16-bit angular velocity vectors via I2C register burst `0x43..0x48`, converting to integer angular velocity values $(gx, gy, gz)$.
 - **ADC Filtering**: Reads 12-bit values $(0..4095)$ from all 5 analog flex channels.
 - **ESP-NOW Transmission**:
   - Broadcasts to MAC address `FF:FF:FF:FF:FF:FF` on fixed Wi-Fi channel `ESPNOW_CHANNEL = 1`.
   - Serializes data into packed binary struct `GestureData`.
 - **Wi-Fi / MQTT Dual-Stack Mode**:
-  - If Wi-Fi credentials are provided in `secrets.h`, the firmware initializes a non-blocking Wi-Fi client and PubSubClient.
+  - Scans `KNOWN_NETWORKS` from `secrets.h`, connects to the strongest available SSID with its mapped `mqttHost`, and retries every `WIFI_RETRY_MS = 20000` (20s) if disconnected.
+  - Uses `net.setNoDelay(true)` (disabling Nagle's algorithm) and `mqtt.setKeepAlive(30)` for low-latency, resilient telemetry streaming.
   - Publishes string packets to `signspeaker/glove/data` in format:
     `D,<timestamp>,<gx>,<gy>,<gz>,<thumb>,<index>,<middle>,<ring>,<pinky>`
   - Maintains MQTT keepalive and publishes Last Will and Testament (LWT) to `signspeaker/glove/status` (`online` / `offline`).
@@ -153,11 +154,14 @@ The system supports two primary physical network topologies and one autonomous f
 ### 4.2 Receiver Gateway Firmware: `firmware/receiver/receiver.ino`
 
 - **ESP-NOW Reception**: Implements `OnDataRecv` callback. Upon receiving a `GestureData` packet from the glove, it formats the reading as a standardized ASCII line and pushes it immediately out through `Serial.println(...)`.
-- **Bidirectional Serial Parser**:
-  - Monitors `Serial.available()` every tick.
+- **Multi-Network Wi-Fi & Active MQTT Heartbeat**:
+  - Scans `KNOWN_NETWORKS` from `secrets.h` for the strongest RSSI match, sets `currentMqttHost`, and auto-retries every `WIFI_RETRY_MS = 15000` (15s).
+  - Enables `net.setNoDelay(true)` and `mqtt.setKeepAlive(30)`, and actively publishes `"online"` to `signspeaker/receiver/status` every 3 seconds.
+- **Bidirectional Serial & MQTT Parser**:
+  - Monitors `Serial.available()` and `signspeaker/receiver/cmd` every tick.
   - Recognizes inbound commands:
     - `H`: Heartbeat packet from Node-RED. Resets `lastHeartbeat` timer.
-    - `W,<word>`: Recognized word event. Writes `<word>` to LCD Line 1.
+    - `W,<word>`: Recognized word event (supports `Line1|Line2` pipe-delimited two-line wrapping from `output.js`).
     - `L,<line1>|<line2>`: Full screen formatting command.
 - **Watchdog & Autonomous Fallback State Machine**:
   - `HEARTBEAT_TIMEOUT_MS = 3000` (3.0 seconds).
@@ -318,25 +322,23 @@ A continuous gesture stream must be partitioned into discrete start/stop gesture
    - **State 2: COOLDOWN**
      - Suppresses re-triggering for $500\text{ ms}$ to allow user hand to return to neutral rest pose.
 
-### 7.3 Feature Resampling & Vectorization
+### 7.3 Feature Extraction & Selective Sensor Modes
 
-Gestures vary naturally in speed and frame count ($M$ frames, where $10 \le M \le 60$). To enable direct distance metric comparison in k-NN:
-- The variable-length time-series of $M$ frames is resampled via linear interpolation into a fixed sequence of **$K = 20$ temporal frames**.
-- Each frame contains 8 normalized features:
-  $$F_k = [gx'_k, gy'_k, gz'_k, B_{0,k}, B_{1,k}, B_{2,k}, B_{3,k}, B_{4,k}]$$
-- The full flattened feature vector $\mathbf{X}$ has dimensionality:
-  $$D = 20 \times 8 = 160 \text{ dimensions}$$
+Gestures vary naturally in speed and frame count. `dataset-model.js` resamples each gesture into a fixed temporal trajectory (`TRAJ_POINTS = 8`) and supports three selectable training modes:
+- **Dual (Gyro + Flex)** *(Default)*: **112 features** combining 3-axis wrist angular velocity trajectory/statistics and 5-finger flex bend shapes.
+- **Gyro Only**: **42 features** (3-axis angular velocity, magnitudes, and movement shapes).
+- **Flex Only**: **71 features** (per-finger start/end/min/max/mean/range + trajectory interpolation).
 
 ### 7.4 Classification: k-Nearest Neighbors (k-NN)
 
 Given an unknown gesture feature vector $\mathbf{X}^*$ and training dataset $\{(\mathbf{X}_j, y_j)\}_{j=1}^N$:
 
-1. **Weighted Euclidean Distance**:
-   $$d(\mathbf{X}^*, \mathbf{X}_j) = \sqrt{\sum_{d=1}^{160} w_d \left(X^*_d - X_{j,d}\right)^2}$$
-   Where $w_d$ applies feature scaling (balancing high-amplitude gyroscope dynamics against $[0..100]$ flex percentages).
+1. **Normalized Euclidean Distance**:
+   $$d(\mathbf{X}^*, \mathbf{X}_j) = \sqrt{\sum_{d=1}^{D} \left(\frac{X^*_d - X_{j,d}}{\sigma_d}\right)^2}$$
+   Where $D \in \{42, 71, 112\}$ depending on the active sensor mode and $\sigma_d$ normalizes feature scales across channels.
 
 2. **Neighbor Voting**:
-   - Select the $k$ nearest training samples ($k = 3$ or $k = 5$).
+   - Select the $k$ nearest training samples ($K = 3$).
    - Compute vote confidence $C(w) = \frac{\sum_{j \in N_k, y_j = w} \frac{1}{d_j}}{\sum_{j \in N_k} \frac{1}{d_j}}$.
    - Predict word $y^* = \arg\max_w C(w)$.
    - Reject prediction if minimum distance exceeds confidence rejection threshold $D_{max}$.
@@ -419,83 +421,79 @@ timestamp_ms,gx,gy,gz,thumb,index,middle,ring,pinky
 
 ---
 
-## 9. Web Dashboard & UI Mechanics (`dashboard/index.html`)
+## 9. Web Dashboard & UI Mechanics (`dashboard/index.html` & `dashboard/landing.html`)
 
-The dashboard is served directly by Node-RED at `http://127.0.0.1:1880/glove`:
+The web interfaces are served directly by Node-RED via `serve-dashboard.js`:
+- **Operational Cockpit**: `http://127.0.0.1:1880/glove/dashboard` (or `/glove?view=dashboard`)
+- **Product Landing Page**: `http://127.0.0.1:1880/glove` and `http://127.0.0.1:1880/glove/landing`
 
+Key Cockpit Capabilities:
 - **Real-Time Telemetry Stream**: Connects via HTML5 WebSocket to `ws://127.0.0.1:1880/ws/glove`.
-- **Live Waveform Charts**: Rendered using Chart.js, visualizing 3-axis angular velocity and 5 flex sensor channels at 25 FPS with zero lag.
-- **Interactive Hand Posture Visualization**:
-  - SVG/Canvas-rendered hand skeleton.
-  - Dynamically articulates 5 finger joints based on incoming bend percentages $(0\% - 100\%)$.
-  - Reflects glove pitch/roll orientation derived from gyroscope integration.
-- **Calibration Wizard**:
-  - Two-step visual guide ("1. Open Hand", "2. Fist").
-  - Displays instant progress bars and verifies sensor delta values.
-- **Training Studio**:
-  - Create, rename, and delete vocabulary words.
-  - Interactive recording trigger (click or Spacebar).
-  - Countdown and visual audio feedback during gesture capture.
-  - Live model training button with instant LOO accuracy display and full interactive confusion matrix.
-- **Hardware Controller**:
-  - Port picker (lists available COM ports, Simulator, and Wi-Fi/MQTT Glove).
-  - Status indicators for Glove link, Receiver link, and MQTT broker connectivity.
+- **Bilingual & Theme Support**: Instant English (`LTR`) / Arabic (`RTL` with Cairo font) toggle and Dark / Light theme persistence.
+- **Hero Sentence Builder**: Supports **Sentence Mode** (chains gestures with smart pause detection and progress bar) and **Word Mode**, persisted in `data/output.json`.
+- **Live Waveform Charts**: Rendered using Canvas/Chart.js, visualizing 3-axis angular velocity and 5 flex sensor channels.
+- **Interactive Hand Posture Visualization**: SVG/Canvas hand skeleton articulating 5 finger joints based on bend percentages $(0\% - 100\%)$.
+- **Calibration Wizard**: Two-step visual guide ("1. Open Hand", "2. Fist") with built-in default fallback bounds (`DEF_STRAIGHT`, `DEF_BENT`).
+- **Training Studio**: Create, rename, and permanently delete vocabulary words (purging samples and auto-retraining), select sensor mode (Dual / Gyro Only / Flex Only), view LOO accuracy and confusion matrix, and save/load training snapshots (`data/saved/`).
+- **Hardware Controller**: Port picker (COM ports, Simulator, and Wi-Fi/MQTT Glove) with live link status indicators (`lastRx` timeout tracking for wireless receiver).
 
 ---
 
 ## 10. Security & MQTT Configuration
 
-- **Mosquitto Broker Config** (`mqtt/mosquitto.conf`):
-  - Listens on `0.0.0.0:1883` to allow local LAN connections from glove ESP32.
-  - Disallows anonymous connections (`allow_anonymous false`).
-  - Enforces password file authentication (`mqtt/passwd`).
+- **Mosquitto / Aedes Broker Config** (`mqtt/mosquitto.conf` & `mqtt/start-broker.cmd`):
+  - Listens on `0.0.0.0:1883` to allow local LAN connections from glove/receiver ESP32s.
+  - `mqtt/start-broker.cmd` launches Mosquitto if installed at `C:\Program Files\mosquitto\mosquitto.exe`, or automatically falls back to Node.js Aedes (`npx aedes-cli start --host 0.0.0.0 --port 1883 --credentials mqtt/credentials.json -v`).
+  - Disallows anonymous connections (`allow_anonymous false`); enforces password authentication (`mqtt/passwd` for Mosquitto, `mqtt/credentials.json` for Aedes).
   - Persistent storage enabled (`mqtt/data/`).
 - **Credentials** (`mqtt/credentials.env`):
   - User: `glove`
-  - Encrypted password matching `mqtt/passwd`.
   - Credentials are automatically injected into Node-RED during `node build-flows.js`.
 
 ---
 
 ## 11. Complete Step-by-Step System Launch Guide
 
-To run the entire SignSpeaker system and broker on your laptop:
-
-### Step 1: Start the Mosquitto MQTT Broker
-Open a terminal and run:
+### Quick One-Click Launch
+From the project root, run:
 ```cmd
-cd "d:\DATA-1\Projects\New phase\SignSpeaker Project"
-"C:\Program Files\mosquitto\mosquitto.exe" -c "mqtt\mosquitto.conf" -v
+start-system.cmd
 ```
-*(Keep this window running. The `-v` flag enables detailed connection logging).*
+This automatically launches the MQTT broker, starts Node-RED, and opens `http://127.0.0.1:1880/glove` in your default browser.
 
-### Step 2: Start Node-RED
+### Manual Launch
+#### Step 1: Start the MQTT Broker
+Open a terminal in the project root and run:
+```cmd
+mqtt\start-broker.cmd
+```
+
+#### Step 2: Start Node-RED
 Open a second terminal and start the Node-RED server:
 ```cmd
 node-red
 ```
 Node-RED will start its HTTP and WebSocket server on `http://127.0.0.1:1880`.
 
-### Step 3: Build & Deploy Flows
+#### Step 3: Build & Deploy Flows (when code or workspace path changes)
 Deploy the SignSpeaker pipeline and MQTT credentials to the running Node-RED server:
 ```cmd
-cd "d:\DATA-1\Projects\New phase\SignSpeaker Project\node-red"
-node build-flows.js
+node node-red\build-flows.js
 ```
 Expected output:
 ```
-Wrote .../flows.json (21 nodes)
+Wrote .../node-red/flows.json (34 nodes)
 Deployed to http://127.0.0.1:1880  ->  dashboard: http://127.0.0.1:1880/glove
 ```
 
-### Step 4: Open the Web Dashboard
+#### Step 4: Open the Web Dashboard
 Launch your web browser and navigate to:
 ```
-http://127.0.0.1:1880/glove
+http://127.0.0.1:1880/glove/dashboard
 ```
 
-### Step 5: Select Data Source
-In the top-right corner of the dashboard:
+#### Step 5: Select Data Source
+In the **Connection** panel:
 - For testing without hardware: Select **Simulator** and click **Connect**.
 - For hardware over USB: Select the COM port corresponding to your Receiver ESP32 (e.g. `COM7`) and click **Connect**.
 - For wireless glove: Select **Wi-Fi glove (MQTT)** and click **Connect**.
@@ -507,20 +505,27 @@ In the top-right corner of the dashboard:
 ```
 SignSpeaker Project/
 ├── CODEBASE.md                     <-- (This Document) Complete architectural reference
-├── README.md                       <-- Quick-start guide and hardware pinout overview
+├── README.md                       <-- Quick-start guide and system overview
 ├── LANDING_PAGE_GUIDE.md           <-- Web landing page & marketing documentation
+├── GITHUB_CREDENTIALS.md           <-- Git remotes, SSH/HTTPS authentication guide
+├── start-system.cmd                <-- One-click launcher (MQTT broker + Node-RED + browser)
+├── build_landing.js                <-- Landing page generator script
 │
 ├── dashboard/
-│   └── index.html                  <-- Single-Page Web Dashboard (Chart.js, Canvas, WS)
+│   ├── index.html                  <-- Operational Cockpit UI (Bilingual, Dark/Light, Sentence Mode)
+│   ├── landing.html                <-- Product Landing Page & interactive demo
+│   └── Images/                     <-- Dashboard visual assets and banners
+│
+├── Logos/                          <-- High-res STA and AIO partnership logos
 │
 ├── firmware/
 │   ├── sender/
-│   │   ├── sender.ino              <-- Glove ESP32 firmware (ESP-NOW + Wi-Fi MQTT)
-│   │   ├── secrets.h               <-- Private Wi-Fi & MQTT credentials
+│   │   ├── sender.ino              <-- Glove ESP32 firmware (ESP-NOW + multi-Wi-Fi MQTT)
+│   │   ├── secrets.h               <-- Private Wi-Fi & MQTT credentials (gitignored)
 │   │   └── secrets.example.h       <-- Template for network credentials
 │   ├── receiver/
-│   │   ├── receiver.ino            <-- Receiver ESP32 firmware (LCD + USB Serial bridge)
-│   │   ├── secrets.h               <-- Private Wi-Fi & MQTT credentials for receiver
+│   │   ├── receiver.ino            <-- Receiver ESP32 firmware (LCD + USB Serial / MQTT)
+│   │   ├── secrets.h               <-- Private Wi-Fi & MQTT credentials (gitignored)
 │   │   └── secrets.example.h       <-- Template for receiver credentials
 │   └── sender_esp8266/
 │       └── sender_esp8266.ino      <-- Fallback ESP8266 glove firmware (MPU6050 only)
@@ -528,30 +533,34 @@ SignSpeaker Project/
 ├── mqtt/
 │   ├── mosquitto.conf              <-- Mosquitto broker configuration file
 │   ├── credentials.env             <-- Plaintext credentials for Node-RED deployment
+│   ├── credentials.json            <-- Aedes CLI credentials file
 │   ├── passwd                      <-- Mosquitto encrypted password hash database
-│   ├── start-broker.cmd            <-- Batch script to launch broker with config
+│   ├── start-broker.cmd            <-- Batch script to launch Mosquitto or Aedes fallback
 │   └── data/                       <-- Persistent storage for retained MQTT messages
 │
 ├── node-red/
-│   ├── build-flows.js              <-- Flow compiler: compiles functions/ into flows.json
+│   ├── build-flows.js              <-- Flow compiler: compiles functions/ into flows.json (34 nodes)
 │   ├── flows.json                  <-- Full deployed Node-RED flow definition
 │   └── functions/
 │       ├── serial-manager.js       <-- Ingests USB serial / MQTT / Simulator telemetry
 │       ├── serial-manager.final.js <-- Cleanup on Node-RED stop
 │       ├── gesture-engine.js       <-- Flex calibration, energy, dynamic segmentation
 │       ├── dataset-model.js        <-- Training data store, k-NN model, LOO validation
-│       ├── output.js               <-- Output formatting, cooldown, LCD command builder
-│       ├── speaker.js              <-- Host Windows SAPI Text-to-Speech synthesizer
+│       ├── output.js               <-- Output formatting, sentence mode, 2-line LCD builder
+│       ├── speaker.js              <-- Host Windows OneCore / SAPI Text-to-Speech synthesizer
+│       ├── speaker.final.js        <-- Speaker cleanup on Node-RED stop
 │       ├── logger.js               <-- Continuous daily raw CSV telemetry logging
 │       ├── ui-router.js            <-- WebSocket command router for dashboard actions
 │       ├── to-ui.js                <-- Prepares telemetry frames for dashboard WebSocket
-│       └── serve-dashboard.js      <-- Serves index.html and downloadable dataset assets
+│       └── serve-dashboard.js      <-- Serves landing.html, index.html, images, and data assets
 │
 └── data/
     ├── settings.json               <-- Active application settings and calibration ranges
     ├── dataset.json                <-- Recorded gesture training database
     ├── model.json                  <-- Compiled k-NN weights and confusion matrix
-    ├── output.json                 <-- Last output state
+    ├── output.json                 <-- Persisted output mode (word/sentence)
+    ├── serial.json                 <-- Persisted serial port preference
+    ├── saved/                      <-- Saved dataset + model training snapshots
     └── raw/                        <-- Historical raw sensor telemetry
         └── glove-YYYY-MM-DD.csv    <-- Daily telemetry CSV logs
 ```
