@@ -2508,7 +2508,7 @@
           }
 
           const now = Date.now();
-          if (rawWord === this.lastRawWord && (now - this.lastWordTime) < 450) {
+          if (rawWord === this.lastRawWord && (now - this.lastWordTime) < 1800) {
             this.resetTimer();
             return;
           }
