@@ -84,7 +84,9 @@ if (msg.topic === 'cmd') {
     if (c.cmd === 'speakSentence' || c.cmd === 'say') {
         const text = String(c.text || '').trim();
         if (!text) return null;
-        const lcdText = formatLcdSentence(text);
+        // Hardware 16x2 HD44780 LCD is ASCII-only; prefer explicit ASCII lcdText when UI is in Arabic
+        const lcdRaw = String(c.lcdText || text).trim();
+        const lcdText = formatLcdSentence(lcdRaw);
         const lcd = cfg.lcd ? { topic: 'write', payload: 'W,' + lcdText } : null;
         const speak = (cfg.speak && !c.skipSpeak) ? { topic: 'say', payload: text } : null;
         const ui = {

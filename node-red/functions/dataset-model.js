@@ -11,7 +11,7 @@
 const DATA = path.join(env.get('GLOVE_DIR'), 'data');
 const DATASET_FILE = path.join(DATA, 'dataset.json');
 const MODEL_FILE = path.join(DATA, 'model.json');
-const DEFAULT_LABELS = ['Hi', 'Hello', 'I am', 'Mohamed', 'Reem', 'Thanks'];
+const DEFAULT_LABELS = ['Hi', 'Hello', 'I am', 'Mazen', 'Mohamed', 'Reem', 'Thanks'];
 const TRAJ_POINTS = 8;
 const K = 3;
 

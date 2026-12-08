@@ -1758,6 +1758,7 @@
         'Hi': 'مرحباً',
         'Hello': 'مرحباً',
         'I am': 'أنا',
+        'Mazen': 'مازن',
         'Mohamed': 'محمد',
         'Muhammad': 'محمد',
         'Reem': 'ريم',
@@ -1777,6 +1778,7 @@
       const GESTURE_REV_MAP = {
         'مرحباً': 'Hello',
         'أنا': 'I am',
+        'مازن': 'Mazen',
         'محمد': 'Mohamed',
         'ريم': 'Reem',
         'شكراً': 'Thanks',
@@ -2479,6 +2481,7 @@
         const list = [
           { en: 'Hello', ar: 'مرحباً' },
           { en: 'I am', ar: 'أنا' },
+          { en: 'Mazen', ar: 'مازن' },
           { en: 'Mohamed', ar: 'محمد' },
           { en: 'Reem', ar: 'ريم' },
           { en: 'Thanks', ar: 'شكراً' }
@@ -2611,9 +2614,10 @@
           if (browserSpeak) {
             speakTeenager(fullSentence, currentLang);
           }
-          // Always send to backend so physical LCD updates; skip laptop SAPI if browser already spoke
+          // Always send to backend so physical LCD updates (ASCII-safe); skip laptop SAPI if browser already spoke
           const spokenSentence = isAr ? translateWord(fullSentence, 'ar') : translateWord(fullSentence, 'en');
-          send({ cmd: 'speakSentence', text: spokenSentence, skipSpeak: browserSpeak });
+          const lcdSentence = this.buffer.map(b => translateWord(b.raw, 'en') || b.raw).join(' ').trim();
+          send({ cmd: 'speakSentence', text: spokenSentence, lcdText: lcdSentence, skipSpeak: browserSpeak });
 
           if ($('lcd')) {
             let lcdL1 = 'SignSpeaker:';

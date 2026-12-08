@@ -140,10 +140,12 @@ function write(line) {
 
 const PATTERNS = {
     // pose = finger bend 0 (straight) .. 1 (bent): thumb, index, middle, ring, pinky
-    'Hello':  { d: 900, pose: [0, 0, 0, 0, 0], f: u => [0.95 * Math.sin(4 * Math.PI * u), 0.55 * Math.sin(2 * Math.PI * u + 1), 0.75 * Math.sin(4 * Math.PI * u + 0.5)] },
-    'I am':   { d: 700, pose: [0.8, 0, 1, 1, 1], f: u => [0.10 * Math.sin(2 * Math.PI * u), -0.95 * Math.sin(Math.PI * u), 0.15 * Math.sin(2 * Math.PI * u)] },
-    'Reem':   { d: 500, pose: [0.2, 0, 0, 1, 1], f: u => [0.28 * Math.sin(2 * Math.PI * u), 0.12 * Math.sin(2 * Math.PI * u), 0.10 * Math.sin(Math.PI * u)] },
-    'Thanks': { d: 800, pose: [0.9, 0.9, 0.9, 0.9, 0.9], f: u => [0.45 * Math.sin(Math.PI * u), 0.20 * Math.sin(2 * Math.PI * u), 1.05 * Math.sin(2 * Math.PI * u)] }
+    'Hello':   { d: 900, pose: [0, 0, 0, 0, 0], f: u => [0.95 * Math.sin(4 * Math.PI * u), 0.55 * Math.sin(2 * Math.PI * u + 1), 0.75 * Math.sin(4 * Math.PI * u + 0.5)] },
+    'I am':    { d: 700, pose: [0.8, 0, 1, 1, 1], f: u => [0.10 * Math.sin(2 * Math.PI * u), -0.95 * Math.sin(Math.PI * u), 0.15 * Math.sin(2 * Math.PI * u)] },
+    'Mazen':   { d: 650, pose: [0, 0, 1, 1, 0], f: u => [0.65 * Math.sin(2 * Math.PI * u), 0.45 * Math.sin(3 * Math.PI * u), -0.55 * Math.sin(2 * Math.PI * u)] },
+    'Mohamed': { d: 750, pose: [0, 1, 1, 1, 0], f: u => [-0.60 * Math.sin(2 * Math.PI * u), 0.65 * Math.sin(2 * Math.PI * u), 0.35 * Math.sin(Math.PI * u)] },
+    'Reem':    { d: 500, pose: [0.2, 0, 0, 1, 1], f: u => [0.28 * Math.sin(2 * Math.PI * u), 0.12 * Math.sin(2 * Math.PI * u), 0.10 * Math.sin(Math.PI * u)] },
+    'Thanks':  { d: 800, pose: [0.9, 0.9, 0.9, 0.9, 0.9], f: u => [0.45 * Math.sin(Math.PI * u), 0.20 * Math.sin(2 * Math.PI * u), 1.05 * Math.sin(2 * Math.PI * u)] }
 };
 
 // Simulated flex sensor: raw ~2900 straight, ~1500 fully bent (differs per finger).
