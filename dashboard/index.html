@@ -120,8 +120,12 @@
       box-sizing: border-box;
     }
 
+    html,
     body {
       margin: 0;
+      padding: 0;
+      max-width: 100%;
+      overflow-x: hidden;
       background: var(--bg);
       color: var(--text);
       font: 14px/1.45 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -194,20 +198,24 @@
 
     header {
       display: flex;
-      flex-wrap: nowrap !important;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 8px 18px;
+      gap: 8px 12px;
+      padding: 8px 16px;
       background: var(--card);
       border-bottom: 2px solid var(--accent);
       position: sticky;
       top: 0;
       z-index: 50;
       transition: background 0.3s ease, border-color 0.3s ease;
-      white-space: nowrap !important;
-      overflow-x: auto;
-      scrollbar-width: none;
+      max-width: 100%;
+    }
+
+    #portSelect {
+      max-width: 195px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     header::-webkit-scrollbar {
@@ -312,19 +320,19 @@
 
     .header-right {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 7px;
-      flex-shrink: 0;
-      white-space: nowrap;
+      min-width: 0;
       margin-left: auto;
     }
 
     .serial {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 7px;
-      flex-shrink: 0;
-      white-space: nowrap;
+      min-width: 0;
     }
 
     .pill {
@@ -1468,7 +1476,7 @@
 
         <!-- Single word indicator below sentence area -->
         <details style="margin-top:10px" id="singleWordDetails" open>
-          <summary style="font-size:12px;color:var(--muted)">Latest single word &amp; confidence</summary>
+          <summary style="font-size:12px;color:var(--muted)" data-i18n="latest_single_word">Latest single word &amp; confidence</summary>
           <div class="big-word unknown" id="bigWord"
             style="font-size:clamp(26px,4.5vw,38px);min-height:50px;padding:6px 0">—</div>
           <div class="bar">
@@ -1630,6 +1638,7 @@
           clear_sentence_btn: "🗑️ Clear",
           sentence_auto_hint: "Auto-speaking full sentence on pause...",
           sentence_completed: "Sentence Complete!",
+          latest_single_word: "Latest single word & confidence",
           train_mode_label: "Training Sensors Mode:",
           train_dual: "Dual (Gyro + Flex)",
           train_gyro: "Gyro Only",
@@ -1726,6 +1735,7 @@
           clear_sentence_btn: "🗑️ مسح",
           sentence_auto_hint: "سيتم نطق الجملة بالكامل تلقائياً عند التوقف...",
           sentence_completed: "اكتملت الجملة!",
+          latest_single_word: "آخر كلمة مكتشفة ونسبة الثقة",
           train_mode_label: "نمط حساسات التدريب:",
           train_dual: "مزدوج (حركة + أصابع)",
           train_gyro: "جايرو فقط (معصم)",
@@ -2255,8 +2265,8 @@
         if (!e) return;
         const cal = e.cal || {};
         $('calBadge').innerHTML = e.calibrated
-          ? '<span class="pill ok">calibrated</span>'
-          : '<span class="pill warn">not calibrated</span>';
+          ? '<span class="pill ok">' + (currentLang === 'ar' ? 'تمت المعايرة' : 'calibrated') + '</span>'
+          : '<span class="pill warn">' + (currentLang === 'ar' ? 'غير معاير' : 'not calibrated') + '</span>';
         $('calOpen').textContent = (cal.straight ? '✓ ' : '') + '1. Calibrate open hand';
         $('calFist').textContent = (cal.bent ? '✓ ' : '') + '2. Calibrate fist';
         $('calOpen').disabled = $('calFist').disabled = !!e.capturing;
