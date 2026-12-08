@@ -15,7 +15,7 @@ const SETTINGS_FILE = path.join(env.get('GLOVE_DIR'), 'data', 'settings.json');
 const DEFAULTS = {
     start: 0.20, end: 0.12,          // gyro movement (rad/s)
     flexStart: 0.08, flexEnd: 0.035, // finger bend change within ~120 ms (0..1)
-    quiet: 180, minTime: 120, maxTime: 1500, cooldown: 300, preRoll: 3
+    quiet: 180, minTime: 120, maxTime: 1500, cooldown: 250, preRoll: 3
 };
 const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
 const FLEX_LAG = 3;          // compare bend with the value 3 samples (~120 ms) earlier
@@ -34,7 +34,7 @@ if (!s || s.version !== 2) {
         phase: 'waiting', buf: [], pre: [], startT: 0, quietSince: 0, cooldownUntil: 0,
         bias: saved.bias || { x: 0, y: 0, z: 0 }, biasTick: 0,
         cal: saved.cal || { straight: null, bent: null },
-        capture: null, bendHist: [], smooth: null, hasFlex: false, version: 2
+        capture: null, bendHist: [], smooth: null, hasFlex: false, lastNow: 0, version: 2
     };
     context.set('s', s);
     publishFlowState();
@@ -106,7 +106,7 @@ function toBend(raw) {
     const b = (s.cal && s.cal.bent) || DEF_BENT;
     return raw.map((v, i) => {
         const span = b[i] - a[i];
-        if (Math.abs(span) < 1) return 0;
+        if (Math.abs(span) < 30) return 0; // ignore dead/unresponsive flex sensor
         return Math.min(1, Math.max(0, (v - a[i]) / span));
     });
 }
@@ -125,6 +125,8 @@ function captureStep(sample) {
     }
     const avg = FINGERS.map((_, i) => Math.round(cap.rows.reduce((sum, r) => sum + r[i], 0) / cap.rows.length));
     s.cal[cap.pose] = avg;
+    s.smooth = null;
+    s.bendHist = [];
 
     const msgs = [];
     if (calibrated()) {
@@ -147,6 +149,12 @@ function captureStep(sample) {
 function step(sample) {
     const cfg = s.settings;
     const now = isNaN(sample.dev) ? sample.t : sample.dev;
+    // Guard against ESP32 reboot or source switch causing timestamp jump backwards
+    if (s.lastNow && now < s.lastNow - 1000) {
+        s.buf = []; s.pre = []; s.startT = 0; s.quietSince = 0; s.cooldownUntil = 0;
+        setPhase('waiting');
+    }
+    s.lastNow = now;
     const b = s.bias;
     const gx = sample.gx - b.x, gy = sample.gy - b.y, gz = sample.gz - b.z;
     const mag = Math.sqrt(gx * gx + gy * gy + gz * gz);
@@ -272,7 +280,7 @@ switch (c.cmd) {
         s.recording = true;
         if (c.label) s.label = String(c.label);
         if (s.hasFlex && !calibrated()) {
-            extra.push(toast('The hand is not calibrated yet, so finger data is NOT being recorded. Calibrate the open hand and fist first.', 'error'));
+            extra.push(toast('Using default flex bounds. Calibrate open hand and fist for best finger accuracy.', 'info'));
         }
         save();
         break;

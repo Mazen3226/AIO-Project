@@ -6,7 +6,7 @@
 // Out 1: LCD line -> Serial Manager   Out 2: text -> Speaker   Out 3: dashboard events
 
 const FILE = path.join(env.get('GLOVE_DIR'), 'data', 'output.json');
-const DEFAULTS = { speak: true, lcd: true, minConfidence: 0.55, speakUnknown: false, mode: 'sentence' };
+const DEFAULTS = { speak: true, lcd: true, minConfidence: 0.55, speakUnknown: false, mode: 'sentence', sentencePauseMs: 2200, browserSpeak: true };
 
 let cfg = context.get('cfg');
 if (!cfg) {
@@ -40,8 +40,8 @@ if (msg.topic === 'prediction') {
     // In word mode, immediately send to LCD and laptop speaker.
     // In sentence mode, defer speech/LCD until sentence is finalized by dashboard.
     const isWordMode = cfg.mode === 'word';
-    const lcd = (cfg.lcd && isWordMode) ? { topic: 'write', payload: 'W,' + text } : null;
-    const speak = (cfg.speak && isWordMode && (!isUnknown || cfg.speakUnknown))
+    const lcd = (cfg.lcd && isWordMode) ? { topic: 'write', payload: 'W,' + formatLcdSentence(text) } : null;
+    const speak = (cfg.speak && !cfg.browserSpeak && isWordMode && (!isUnknown || cfg.speakUnknown))
         ? { topic: 'say', payload: isUnknown ? 'Unknown gesture' : text } : null;
 
     const ui = {
@@ -56,6 +56,7 @@ if (msg.topic === 'cmd') {
     if (c.cmd === 'outputSettings') {
         const n = c.settings || {};
         if ('speak' in n) cfg.speak = !!n.speak;
+        if ('browserSpeak' in n) cfg.browserSpeak = !!n.browserSpeak;
         if ('lcd' in n) cfg.lcd = !!n.lcd;
         if ('speakUnknown' in n) cfg.speakUnknown = !!n.speakUnknown;
         if ('mode' in n) cfg.mode = n.mode === 'word' ? 'word' : 'sentence';
@@ -63,16 +64,21 @@ if (msg.topic === 'cmd') {
             const v = parseFloat(n.minConfidence);
             if (isFinite(v)) cfg.minConfidence = Math.min(1, Math.max(0, v));
         }
+        if ('sentencePauseMs' in n) {
+            const v = parseInt(n.sentencePauseMs, 10);
+            if (isFinite(v)) cfg.sentencePauseMs = Math.min(6000, Math.max(800, v));
+        }
         try { fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2)); } catch (e) { }
         return [null, null, settingsEvent()];
     }
     if (c.cmd === 'testOutput') {
         const text = String(c.text || 'Hello').trim();
         const lcdText = formatLcdSentence(text);
+        const doSpeak = cfg.speak && !c.skipSpeak;
         return [
             cfg.lcd ? { topic: 'write', payload: 'W,' + lcdText } : null,
-            cfg.speak ? { topic: 'say', payload: text } : null,
-            { topic: 'output', payload: { text, label: text, known: true, confidence: 1.0, source: 'test', spoken: cfg.speak, lcdSent: cfg.lcd, at: Date.now() } }
+            doSpeak ? { topic: 'say', payload: text } : null,
+            { topic: 'output', payload: { text, label: text, known: true, confidence: 1.0, source: 'test', spoken: doSpeak, lcdSent: cfg.lcd, at: Date.now() } }
         ];
     }
     if (c.cmd === 'speakSentence' || c.cmd === 'say') {
@@ -80,7 +86,7 @@ if (msg.topic === 'cmd') {
         if (!text) return null;
         const lcdText = formatLcdSentence(text);
         const lcd = cfg.lcd ? { topic: 'write', payload: 'W,' + lcdText } : null;
-        const speak = cfg.speak ? { topic: 'say', payload: text } : null;
+        const speak = (cfg.speak && !c.skipSpeak) ? { topic: 'say', payload: text } : null;
         const ui = {
             topic: 'output',
             payload: {
@@ -89,7 +95,7 @@ if (msg.topic === 'cmd') {
                 known: true,
                 confidence: 1.0,
                 source: 'sentence',
-                spoken: !!speak,
+                spoken: !!speak || !!c.skipSpeak,
                 lcdSent: !!lcd,
                 at: Date.now()
             }

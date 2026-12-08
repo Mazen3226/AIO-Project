@@ -2,12 +2,12 @@
   "settings": {
     "start": 0.2,
     "end": 0.12,
-    "flexStart": 0.15,
-    "flexEnd": 0.06,
+    "flexStart": 0.08,
+    "flexEnd": 0.035,
     "quiet": 180,
     "minTime": 120,
     "maxTime": 1500,
-    "cooldown": 300,
+    "cooldown": 250,
     "preRoll": 3
   },
   "mode": "recognize",

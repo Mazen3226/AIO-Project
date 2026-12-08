@@ -1509,6 +1509,8 @@
           <label class="field"><span data-i18n="speech_rate">Speech rate:</span> <b id="rateText">1.08x</b><input
               type="range" min="-5" max="5" step="1" id="optRate"></label>
           <label class="field"><span data-i18n="voice_label">Voice</span><select id="voiceSelect"></select></label>
+          <label class="field"><span data-i18n="sentence_pause">Sentence pause:</span> <b id="sentencePauseText">2.2 s</b><input
+              type="range" min="800" max="5000" step="100" value="2200" id="optSentencePause"></label>
         </div>
         <div class="row" style="margin-top:10px">
           <input type="text" id="testText" value="Hello" maxlength="16" style="flex:1">
@@ -1605,6 +1607,7 @@
           speak_unknown: 'Speak "Unknown gesture"',
           speech_pitch: "Voice tone (Pitch):",
           min_conf: "Minimum confidence:",
+          sentence_pause: "Sentence pause:",
           speech_rate: "Speech rate:",
           voice_label: "Voice",
           test_btn: "Test LCD + speaker",
@@ -1700,6 +1703,7 @@
           speak_unknown: 'نطق "إشارة غير معروفة"',
           speech_pitch: "نبرة الصوت (مراهق):",
           min_conf: "الحد الأدنى للثقة:",
+          sentence_pause: "مهلة تكوين الجملة:",
           speech_rate: "سرعة النطق:",
           voice_label: "الصوت",
           test_btn: "اختبار الشاشة والصوت",
@@ -2401,10 +2405,15 @@
         const o = S.output;
         if (!o) return;
         $('optSpeak').checked = o.speak;
+        if ($('optBrowserSpeak') && 'browserSpeak' in o) $('optBrowserSpeak').checked = !!o.browserSpeak;
         $('optLcd').checked = o.lcd;
         $('optUnknown').checked = o.speakUnknown;
         $('optMinConf').value = o.minConfidence;
         $('minConfText').textContent = Math.round(o.minConfidence * 100) + '%';
+        const pauseMs = o.sentencePauseMs || 2200;
+        sentenceEngine.pauseTimeoutMs = pauseMs;
+        if ($('optSentencePause')) $('optSentencePause').value = pauseMs;
+        if ($('sentencePauseText')) $('sentencePauseText').textContent = (pauseMs / 1000).toFixed(1) + ' s';
         if (o.mode === 'word') {
           sentenceEngine.enabled = false;
           $('modeSentenceBtn').classList.remove('active');
@@ -2486,15 +2495,21 @@
         enabled: true,
         buffer: [],
         pauseTimer: null,
-        pauseTimeoutMs: 1600,
+        pauseTimeoutMs: 2200,
+        pausedForGesture: false,
         lastWordTime: 0,
         lastRawWord: null,
 
         addWord(rawWord, conf, source) {
-          if (!rawWord || rawWord === 'Unknown' || rawWord === 'غير معروف') return;
+          this.pausedForGesture = false;
+          if (!rawWord || rawWord === 'Unknown' || rawWord === 'غير معروف') {
+            this.resumeIfPaused();
+            return;
+          }
 
           const now = Date.now();
           if (rawWord === this.lastRawWord && (now - this.lastWordTime) < 450) {
+            this.resetTimer();
             return;
           }
           this.lastRawWord = rawWord;
@@ -2508,12 +2523,46 @@
             at: now
           });
 
+          const hint = $('sentenceHint');
+          if (hint) hint.textContent = currentLang === 'ar' ? I18N.ar.sentence_auto_hint : I18N.en.sentence_auto_hint;
           this.render();
           this.resetTimer();
         },
 
+        onPhaseChange(phase) {
+          if (!this.enabled || !this.buffer.length) return;
+          if (phase === 'active') {
+            // Pause the sentence countdown while the user is actively signing the next word!
+            if (this.pauseTimer) {
+              clearTimeout(this.pauseTimer);
+              this.pauseTimer = null;
+            }
+            this.pausedForGesture = true;
+            const fill = $('sentenceProgressFill');
+            if (fill) {
+              fill.style.transition = 'none';
+              fill.style.transform = 'scaleX(1)';
+            }
+            const hint = $('sentenceHint');
+            if (hint) hint.textContent = currentLang === 'ar' ? 'جاري أداء الكلمة التالية...' : 'Signing next word...';
+          } else if (phase === 'waiting' && this.pausedForGesture) {
+            this.resumeIfPaused();
+          }
+        },
+
+        resumeIfPaused() {
+          if (!this.enabled || !this.buffer.length) return;
+          if (this.pausedForGesture || !this.pauseTimer) {
+            this.pausedForGesture = false;
+            const hint = $('sentenceHint');
+            if (hint) hint.textContent = currentLang === 'ar' ? I18N.ar.sentence_auto_hint : I18N.en.sentence_auto_hint;
+            this.resetTimer();
+          }
+        },
+
         resetTimer() {
           if (this.pauseTimer) clearTimeout(this.pauseTimer);
+          this.pausedForGesture = false;
 
           const bar = $('sentenceProgressBar');
           const fill = $('sentenceProgressFill');
@@ -2522,7 +2571,7 @@
             fill.style.transition = 'none';
             fill.style.transform = 'scaleX(1)';
             setTimeout(() => {
-              if (fill) {
+              if (fill && !this.pausedForGesture) {
                 fill.style.transition = 'transform ' + this.pauseTimeoutMs + 'ms linear';
                 fill.style.transform = 'scaleX(0)';
               }
@@ -2539,6 +2588,7 @@
             clearTimeout(this.pauseTimer);
             this.pauseTimer = null;
           }
+          this.pausedForGesture = false;
           const bar = $('sentenceProgressBar');
           if (bar) bar.classList.remove('active');
 
@@ -2557,31 +2607,13 @@
             setTimeout(() => container.classList.remove('completed'), 1200);
           }
 
-          const browserSpeak = ($('optBrowserSpeak') && $('optBrowserSpeak').checked);
+          const browserSpeak = !!($('optBrowserSpeak') && $('optBrowserSpeak').checked);
           if (browserSpeak) {
             speakTeenager(fullSentence, currentLang);
           }
-          const laptopSpeak = ($('optSpeak') && $('optSpeak').checked);
-          if (laptopSpeak || !browserSpeak) {
-            const spokenSentence = (currentLang === 'ar') ? translateWord(fullSentence, 'ar') : translateWord(fullSentence, 'en');
-            send({ cmd: 'speakSentence', text: spokenSentence });
-          }
-
-          const avgConf = this.buffer.reduce((acc, b) => acc + (b.conf || 1), 0) / this.buffer.length;
-          const shouldSpeak = browserSpeak || laptopSpeak;
-          S.history.unshift({
-            text: fullSentence,
-            displayText: fullSentence,
-            confidence: avgConf,
-            source: isAr ? 'جملة كاملة' : 'sentence',
-            spoken: shouldSpeak,
-            lcdSent: ($('optLcd') && $('optLcd').checked),
-            at: Date.now()
-          });
-          S.history = S.history.slice(0, 30);
-          $('history').innerHTML = S.history.map(h =>
-            '<li><span class="t">' + fmtTime(h.at) + '</span><span class="w">' + esc(h.displayText || h.text) + '</span>' +
-            '<span class="muted">' + (h.confidence === null || h.confidence === undefined ? h.source : Math.round(h.confidence * 100) + '%') + '</span></li>').join('');
+          // Always send to backend so physical LCD updates; skip laptop SAPI if browser already spoke
+          const spokenSentence = isAr ? translateWord(fullSentence, 'ar') : translateWord(fullSentence, 'en');
+          send({ cmd: 'speakSentence', text: spokenSentence, skipSpeak: browserSpeak });
 
           if ($('lcd')) {
             let lcdL1 = 'SignSpeaker:';
@@ -2608,6 +2640,7 @@
             clearTimeout(this.pauseTimer);
             this.pauseTimer = null;
           }
+          this.pausedForGesture = false;
           this.buffer = [];
           this.lastRawWord = null;
           const bar = $('sentenceProgressBar');
@@ -2675,8 +2708,8 @@
             '<li><span class="t">' + fmtTime(h.at) + '</span><span class="w">' + esc(h.displayText || h.text) + '</span>' +
             '<span class="muted">' + (h.confidence === null || h.confidence === undefined ? h.source : Math.round(h.confidence * 100) + '%') + '</span></li>').join('');
 
-          const shouldSpeak = o.spoken || ($('optBrowserSpeak') && $('optBrowserSpeak').checked);
-          if (shouldSpeak && (o.text !== 'Unknown' || ($('optUnknown') && $('optUnknown').checked))) {
+          const browserSpeak = !!($('optBrowserSpeak') && $('optBrowserSpeak').checked);
+          if (!isSentence && o.source !== 'test' && browserSpeak && (o.text !== 'Unknown' || ($('optUnknown') && $('optUnknown').checked))) {
             speakTeenager(displayWord, currentLang);
           }
         }
@@ -2725,9 +2758,10 @@
           if (S.engine) S.engine.phase = p;
           const d = live.data;
           if (p === 'active') { live.activeFrom = d.length ? d[Math.max(0, d.length - 4)].t : 0; live.activeTo = null; }
+          sentenceEngine.onPhaseChange(p);
           renderPhase(p);
         },
-        discarded() { },
+        discarded() { sentenceEngine.resumeIfPaused(); },
         bias(b) {
           S.bias = b;
           $('biasInfo').textContent = 'Gyro rest offset (learned automatically, subtracted from all readings): X ' + b.x.toFixed(3) + '  Y ' + b.y.toFixed(3) + '  Z ' + b.z.toFixed(3) + ' rad/s';
@@ -2965,11 +2999,20 @@
       $('logToggle').addEventListener('change', e => send({ cmd: 'logging', enabled: e.target.checked }));
 
       const outSet = s => send({ cmd: 'outputSettings', settings: s });
+      $('optBrowserSpeak').addEventListener('change', e => outSet({ browserSpeak: e.target.checked }));
       $('optSpeak').addEventListener('change', e => outSet({ speak: e.target.checked }));
       $('optLcd').addEventListener('change', e => outSet({ lcd: e.target.checked }));
       $('optUnknown').addEventListener('change', e => outSet({ speakUnknown: e.target.checked }));
       $('optMinConf').addEventListener('input', e => { $('minConfText').textContent = Math.round(e.target.value * 100) + '%'; });
       $('optMinConf').addEventListener('change', e => outSet({ minConfidence: parseFloat(e.target.value) }));
+      if ($('optSentencePause')) {
+        $('optSentencePause').addEventListener('input', e => {
+          const ms = parseInt(e.target.value, 10);
+          sentenceEngine.pauseTimeoutMs = ms;
+          if ($('sentencePauseText')) $('sentencePauseText').textContent = (ms / 1000).toFixed(1) + ' s';
+        });
+        $('optSentencePause').addEventListener('change', e => outSet({ sentencePauseMs: parseInt(e.target.value, 10) }));
+      }
       if ($('optPitch')) {
         $('optPitch').addEventListener('input', e => {
           speechPitch = parseFloat(e.target.value);
@@ -2987,8 +3030,9 @@
       $('testBtn').addEventListener('click', () => {
         const val = $('testText').value || (currentLang === 'ar' ? 'مرحباً' : 'Hello');
         const spoken = (currentLang === 'ar') ? translateWord(val, 'ar') : translateWord(val, 'en');
-        speakTeenager(spoken, currentLang);
-        send({ cmd: 'testOutput', text: spoken });
+        const browserSpeak = !!($('optBrowserSpeak') && $('optBrowserSpeak').checked);
+        if (browserSpeak) speakTeenager(spoken, currentLang);
+        send({ cmd: 'testOutput', text: spoken, skipSpeak: browserSpeak });
       });
 
       $('calOpen').addEventListener('click', () => send({ cmd: 'calibrate', pose: 'straight' }));
@@ -3003,6 +3047,7 @@
         $('modeSentenceBtn').classList.add('active');
         $('modeWordBtn').classList.remove('active');
         $('sentenceContainer').style.display = 'block';
+        outSet({ mode: 'sentence' });
       });
       $('modeWordBtn').addEventListener('click', () => {
         sentenceEngine.enabled = false;
@@ -3010,6 +3055,7 @@
         $('modeSentenceBtn').classList.remove('active');
         $('modeWordBtn').classList.add('active');
         $('sentenceContainer').style.display = 'none';
+        outSet({ mode: 'word' });
       });
       $('speakSentenceBtn').addEventListener('click', () => {
         sentenceEngine.finalizeSentence();
