@@ -175,7 +175,7 @@ function startSim() {
         // Fingers ease toward the gesture's pose, a held pose, or gently relax back to open hand.
         if (sim.hold && now > sim.holdUntil) sim.hold = null;
         const target = sim.gesture ? sim.gesture.pose : sim.hold || [0.05, 0.05, 0.05, 0.05, 0.05];
-        const alpha = (sim.gesture || sim.hold) ? 0.25 : 0.04;
+        const alpha = (sim.gesture || sim.hold) ? 0.25 : 0.015;
         sim.bend = sim.bend.map((b, i) => b + alpha * (target[i] - b));
         const raw = sim.bend.map((b, i) => Math.round(SIM_STRAIGHT[i] + b * (SIM_BENT[i] - SIM_STRAIGHT[i]) + (Math.random() - 0.5) * 8));
         handleLine('D,' + (now - sim.t0) + ',' + v.map(x => x.toFixed(3)).join(',') + ',' + raw.join(','));
