@@ -36,7 +36,7 @@
 
 // ESP-NOW must be on the same channel as the sender. When the receiver is on Wi-Fi it
 // follows the router's channel automatically (the sender is on the same router).
-// This channel is only used when Wi-Fi is unavailable: "Mohamed Maher Device" is on channel 1.
+// This channel is only used when Wi-Fi is unavailable: "SignSpeaker" is on channel 1.
 // If the router changes channel, change this too (the sender prints its channel at boot).
 #define ESPNOW_CHANNEL 1
 

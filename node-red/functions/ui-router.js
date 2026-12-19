@@ -50,6 +50,7 @@ switch (c.cmd) {
     case 'outputSettings':
     case 'testOutput':
     case 'speakSentence':
+    case 'updateLcd':
     case 'say':
         out[3] = cmd(c); break;
 

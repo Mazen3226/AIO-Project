@@ -6,7 +6,17 @@
 // Out 1: LCD line -> Serial Manager   Out 2: text -> Speaker   Out 3: dashboard events
 
 const FILE = path.join(env.get('GLOVE_DIR'), 'data', 'output.json');
-const DEFAULTS = { speak: true, lcd: true, minConfidence: 0.55, speakUnknown: false, mode: 'sentence', sentencePauseMs: 2200, browserSpeak: true };
+const DEFAULTS = {
+    speak: true,
+    lcd: true,
+    minConfidence: 0.55,
+    speakUnknown: false,
+    mode: 'sentence',
+    sentencePauseMs: 2800,
+    interWordPauseMs: 1100,
+    signStableMs: 350,
+    browserSpeak: true
+};
 
 let cfg = context.get('cfg');
 if (!cfg) {
@@ -66,10 +76,24 @@ if (msg.topic === 'cmd') {
         }
         if ('sentencePauseMs' in n) {
             const v = parseInt(n.sentencePauseMs, 10);
-            if (isFinite(v)) cfg.sentencePauseMs = Math.min(6000, Math.max(800, v));
+            if (isFinite(v)) cfg.sentencePauseMs = Math.min(6000, Math.max(1500, v));
+        }
+        if ('interWordPauseMs' in n) {
+            const v = parseInt(n.interWordPauseMs, 10);
+            if (isFinite(v)) cfg.interWordPauseMs = Math.min(2500, Math.max(500, v));
+        }
+        if ('signStableMs' in n) {
+            const v = parseInt(n.signStableMs, 10);
+            if (isFinite(v)) cfg.signStableMs = Math.min(1000, Math.max(0, v));
         }
         try { fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2)); } catch (e) { }
         return [null, null, settingsEvent()];
+    }
+    if (c.cmd === 'updateLcd') {
+        const lcdRaw = String(c.lcdText || c.text || '').trim();
+        if (!lcdRaw || !cfg.lcd) return null;
+        const lcdText = formatLcdSentence(lcdRaw);
+        return [{ topic: 'write', payload: 'W,' + lcdText }, null, null];
     }
     if (c.cmd === 'testOutput') {
         const text = String(c.text || 'Hello').trim();

@@ -1,4 +1,5 @@
 @echo off
+setlocal enabledelayedexpansion
 title SignSpeaker - Starting System
 echo ========================================================
 echo   STA x AIO SignSpeaker - System Launcher
@@ -8,18 +9,30 @@ echo.
 set "ROOT_DIR=%~dp0"
 cd /d "%ROOT_DIR%"
 
-echo [1/3] Launching MQTT Broker in new window...
+echo [1/4] Launching MQTT Broker in new window...
 start "SignSpeaker - MQTT Broker (Port 1883)" cmd /k "cd /d "%ROOT_DIR%mqtt" && call start-broker.cmd"
 
 ping 127.0.0.1 -n 3 >nul
 
-echo [2/3] Launching Node-RED Engine in new window...
+echo [2/4] Launching Node-RED Engine in new window...
 start "SignSpeaker - Node-RED Engine (Port 1880)" cmd /k "node-red"
 
-ping 127.0.0.1 -n 4 >nul
+echo [3/4] Waiting for Node-RED and auto-deploying latest flows...
+set "DEPLOYED=0"
+for /L %%i in (1,1,15) do (
+    if "!DEPLOYED!"=="0" (
+        ping 127.0.0.1 -n 2 >nul
+        node "%ROOT_DIR%node-red\build-flows.js" >nul 2>&1 && set "DEPLOYED=1"
+    )
+)
+if "!DEPLOYED!"=="1" (
+    echo   Flows deployed successfully!
+) else (
+    echo   Warning: Node-RED did not respond yet. Run "node node-red\build-flows.js" once it finishes starting.
+)
 
-echo [3/3] Opening SignSpeaker Cockpit in default browser...
-start http://127.0.0.1:1880/glove
+echo [4/4] Opening SignSpeaker Cockpit in default browser...
+start http://127.0.0.1:1880/glove/dashboard
 
 echo.
 echo ========================================================

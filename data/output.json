@@ -1,9 +1,11 @@
 {
   "speak": true,
-  "browserSpeak": true,
   "lcd": true,
   "minConfidence": 0.6,
   "speakUnknown": false,
   "mode": "sentence",
-  "sentencePauseMs": 2200
+  "sentencePauseMs": 2800,
+  "interWordPauseMs": 1100,
+  "signStableMs": 350,
+  "browserSpeak": true
 }

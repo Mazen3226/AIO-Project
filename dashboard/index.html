@@ -261,6 +261,7 @@
       font-weight: 700;
       color: var(--muted);
       opacity: 0.7;
+      -webkit-user-select: none;
       user-select: none;
       line-height: 1;
     }
@@ -1231,6 +1232,55 @@
       background: var(--accent);
       color: #fff;
     }
+
+    /* Utility & component classes (replacing inline styles) */
+    .mt-6 { margin-top: 6px; }
+    .mt-8 { margin-top: 8px; }
+    .mt-10 { margin-top: 10px; }
+    .mt-12 { margin-top: 12px; }
+    .ml-8 { margin-left: 8px; }
+    .flex-1 { flex: 1; }
+    .flex-gap-8 { display: flex; gap: 8px; }
+    .justify-between { justify-content: space-between; }
+    .dot-x { background: var(--x); }
+    .dot-y { background: var(--y); }
+    .dot-z { background: var(--z); }
+    .dot-mag { background: var(--mag); }
+    .dot-f1 { background: var(--f1); }
+    .dot-f2 { background: var(--f2); }
+    .dot-f3 { background: var(--f3); }
+    .dot-f4 { background: var(--f4); }
+    .dot-f5 { background: var(--f5); }
+    .sep-hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
+    .btn-pad-del { padding: 6px 12px; }
+    .train-mode-box {
+      margin-top: 12px;
+      margin-bottom: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .train-mode-heading {
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .confusion-wrap { margin-top: 12px; overflow-x: auto; }
+    .recog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .single-word-summary { font-size: 12px; color: var(--muted); }
+    .big-word.compact {
+      font-size: clamp(26px, 4.5vw, 38px);
+      min-height: 50px;
+      padding: 6px 0;
+    }
   </style>
 </head>
 
@@ -1278,10 +1328,10 @@
         <h2><span data-i18n="live_sensor">Live sensor</span>
           <span class="phase pill muted" id="phaseBadge" data-i18n="waiting">waiting</span>
           <span class="right legend">
-            <span><i style="background:var(--x)"></i>Gyro X</span>
-            <span><i style="background:var(--y)"></i>Gyro Y</span>
-            <span><i style="background:var(--z)"></i>Gyro Z</span>
-            <span><i style="background:var(--mag)"></i>|movement|</span>
+            <span><i class="dot-x"></i>Gyro X</span>
+            <span><i class="dot-y"></i>Gyro Y</span>
+            <span><i class="dot-z"></i>Gyro Z</span>
+            <span><i class="dot-mag"></i>|movement|</span>
           </span>
         </h2>
         <canvas id="live"></canvas>
@@ -1306,7 +1356,7 @@
           </div>
         </div>
         <div class="fingers" id="fingerBars"></div>
-        <div class="row" style="margin-top:10px">
+        <div class="row mt-10">
           <button id="calOpen" data-i18n="cal_open">1. Calibrate open hand</button>
           <button id="calFist" data-i18n="cal_fist">2. Calibrate fist</button>
           <button class="small danger" id="calReset" data-i18n="cal_reset">Reset calibration</button>
@@ -1321,15 +1371,12 @@
         <h2><span id="gestureTitle" data-i18n="last_gesture">Last gesture</span><span class="right muted small-text"
             id="gestureMeta" data-i18n="no_gesture_yet">no gesture yet</span></h2>
         <canvas id="gestureChart"></canvas>
-        <div class="legend hidden" id="fingerLegend" style="margin-top:10px">
-          <span><i style="background:var(--f1)"></i>Thumb</span><span><i
-              style="background:var(--f2)"></i>Index</span><span><i
-              style="background:var(--f3)"></i>Middle</span><span><i
-              style="background:var(--f4)"></i>Ring</span><span><i style="background:var(--f5)"></i>Pinky</span>
+        <div class="legend hidden mt-10" id="fingerLegend">
+          <span><i class="dot-f1"></i>Thumb</span><span><i class="dot-f2"></i>Index</span><span><i class="dot-f3"></i>Middle</span><span><i class="dot-f4"></i>Ring</span><span><i class="dot-f5"></i>Pinky</span>
           <span>finger bend 0 = straight, 1 = bent</span>
         </div>
         <canvas id="fingerChart" class="hidden"></canvas>
-        <div class="row small-text" style="margin-top:8px" id="gestureInfo"></div>
+        <div class="row small-text mt-8" id="gestureInfo"></div>
       </section>
 
       <section class="card">
@@ -1353,16 +1400,16 @@
             <label class="field"><span data-i18n="flex_end">Finger end (bend change)</span><input type="number"
                 step="0.01" name="flexEnd"></label>
           </div>
-          <div class="small-text muted mono" id="biasInfo" style="margin-top:10px"></div>
-          <div class="row" style="margin-top:10px">
+          <div class="small-text muted mono mt-10" id="biasInfo"></div>
+          <div class="row mt-10">
             <button class="primary" id="saveSettings" data-i18n="save_settings">Save settings</button>
             <button id="resetSettings" data-i18n="reset_defaults">Reset to defaults</button>
           </div>
-          <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
+          <hr class="sep-hr">
           <label class="check"><input type="checkbox" id="logToggle"> <span data-i18n="log_csv">Continuously store all
               sensor readings (CSV)</span></label>
-          <div class="small-text muted mono" id="logInfo" style="margin-top:6px"></div>
-          <div class="row small-text" style="margin-top:10px">
+          <div class="small-text muted mono mt-6" id="logInfo"></div>
+          <div class="row small-text mt-10">
             <span data-i18n="download_lbl">Download:</span>
             <a href="/glove/data/dataset.csv">dataset.csv</a>
             <a href="/glove/data/dataset.json">dataset.json</a>
@@ -1378,11 +1425,11 @@
         <h2><span data-i18n="record_samples">Record training samples</span><span class="right muted small-text"
             id="sessionInfo"></span></h2>
         <div class="chips" id="labelChips"></div>
-        <div class="row" style="margin-top:10px">
+        <div class="row mt-10">
           <input type="text" id="newLabel" placeholder="New word…" data-i18n-ph="new_word_ph" maxlength="16"
-            style="flex:1">
+            class="flex-1" aria-label="New word">
           <button id="addLabel" data-i18n="add_word">Add word</button>
-          <button class="small danger" id="deleteSelectedWordBtn" style="padding:6px 12px"
+          <button class="small danger btn-pad-del" id="deleteSelectedWordBtn"
             data-i18n="del_selected_word">🗑️ Delete Word</button>
         </div>
         <button class="record primary" id="recordBtn" data-i18n="start_rec">Start recording</button>
@@ -1397,34 +1444,32 @@
           rules are used until you train one.</div>
 
         <!-- Training Sensor Mode Selector (Dual / Gyro / Flex) -->
-        <div
-          style="margin-top:12px;margin-bottom:12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 14px">
-          <div style="font-weight:700;font-size:12px;color:var(--muted);text-transform:uppercase;margin-bottom:8px"
-            data-i18n="train_mode_label">Training Sensors Mode</div>
+        <div class="train-mode-box">
+          <div class="train-mode-heading" data-i18n="train_mode_label">Training Sensors Mode</div>
           <div class="train-mode-pill" id="trainSensorsPill">
             <button type="button" data-tmode="dual" class="active" data-i18n="train_dual">Dual (Gyro + Flex)</button>
             <button type="button" data-tmode="gyro" data-i18n="train_gyro">Gyro Only</button>
             <button type="button" data-tmode="flex" data-i18n="train_flex">Flex Only</button>
           </div>
-          <div class="small-text muted" id="trainModeHint" style="margin-top:6px">Trains AI on both wrist rotation and
+          <div class="small-text muted mt-6" id="trainModeHint">Trains AI on both wrist rotation and
             finger bend shapes.</div>
         </div>
-        <div class="row" style="margin-top:10px">
+        <div class="row mt-10">
           <button class="primary" id="trainBtn" data-i18n="train_model">Train model</button>
           <button class="danger" id="deleteModelBtn" data-i18n="delete_model">Delete model</button>
         </div>
-        <div id="confusion" style="margin-top:12px; overflow-x:auto"></div>
+        <div id="confusion" class="confusion-wrap"></div>
       </section>
 
       <section class="card" id="savePanel">
         <h2><span data-i18n="words_model">Words &amp; model</span><span class="right" id="saveBadge"></span></h2>
         <div class="small-text muted" id="saveInfo"></div>
-        <div class="grid2" style="margin-top:10px">
+        <div class="grid2 mt-10">
           <button class="primary" id="saveTrainingBtn" data-i18n="save_training">Save words &amp; model</button>
           <button class="danger" id="deleteAllBtn" data-i18n="delete_all">Delete all words &amp; model</button>
         </div>
-        <div class="row" style="margin-top:10px">
-          <select id="savedSelect" aria-label="Saved training" style="flex:1"></select>
+        <div class="row mt-10">
+          <select id="savedSelect" aria-label="Saved training" class="flex-1"></select>
           <button id="restoreBtn" data-i18n="restore">Restore</button>
         </div>
       </section>
@@ -1442,9 +1487,8 @@
 
       <!-- RECOGNIZE -->
       <section class="card hidden" id="recognizePanel">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <h2><span data-i18n="detected_word">Detected word</span><span class="right muted small-text" id="predSource"
-              style="margin-left:8px"></span></h2>
+        <div class="recog-header">
+          <h2><span data-i18n="detected_word">Detected word</span><span class="right muted small-text ml-8" id="predSource"></span></h2>
           <div class="mode-toggle-pill" id="recogModePill">
             <button id="modeSentenceBtn" class="active" data-i18n="sentence_mode">Sentence Mode</button>
             <button id="modeWordBtn" data-i18n="word_mode">Word Mode</button>
@@ -1467,7 +1511,7 @@
           </div>
           <div class="sentence-actions">
             <div class="small-text muted" id="sentenceStats">0 words</div>
-            <div style="display:flex;gap:8px">
+            <div class="flex-gap-8">
               <button class="small" id="clearSentenceBtn" data-i18n="clear_sentence_btn">🗑️ Clear</button>
               <button class="small primary" id="speakSentenceBtn" data-i18n="speak_sentence_btn">🔊 Speak Now</button>
             </div>
@@ -1475,14 +1519,13 @@
         </div>
 
         <!-- Single word indicator below sentence area -->
-        <details style="margin-top:10px" id="singleWordDetails" open>
-          <summary style="font-size:12px;color:var(--muted)" data-i18n="latest_single_word">Latest single word &amp; confidence</summary>
-          <div class="big-word unknown" id="bigWord"
-            style="font-size:clamp(26px,4.5vw,38px);min-height:50px;padding:6px 0">—</div>
+        <details class="mt-10" id="singleWordDetails" open>
+          <summary class="single-word-summary" data-i18n="latest_single_word">Latest single word &amp; confidence</summary>
+          <div class="big-word unknown compact" id="bigWord">—</div>
           <div class="bar">
             <div id="confBar"></div>
           </div>
-          <div class="row small-text muted" style="margin-top:6px;justify-content:space-between">
+          <div class="row small-text muted mt-6 justify-between">
             <span id="confText" data-i18n="conf_text">confidence –</span><span id="predDetail"></span>
           </div>
         </details>
@@ -1509,7 +1552,7 @@
           <label class="check"><input type="checkbox" id="optUnknown"> <span data-i18n="speak_unknown">Speak "Unknown
               gesture"</span></label>
         </div>
-        <div class="grid2" style="margin-top:10px">
+        <div class="grid2 mt-10">
           <label class="field"><span data-i18n="speech_pitch">Voice tone (Pitch):</span> <b id="pitchText">1.35x
               (Teenager)</b><input type="range" min="0.8" max="1.8" step="0.05" value="1.35" id="optPitch"></label>
           <label class="field"><span data-i18n="min_conf">Minimum confidence:</span> <b id="minConfText"></b><input
@@ -1517,11 +1560,11 @@
           <label class="field"><span data-i18n="speech_rate">Speech rate:</span> <b id="rateText">1.08x</b><input
               type="range" min="-5" max="5" step="1" id="optRate"></label>
           <label class="field"><span data-i18n="voice_label">Voice</span><select id="voiceSelect"></select></label>
-          <label class="field"><span data-i18n="sentence_pause">Sentence pause:</span> <b id="sentencePauseText">2.2 s</b><input
-              type="range" min="800" max="5000" step="100" value="2200" id="optSentencePause"></label>
+          <label class="field"><span data-i18n="sentence_pause">End-of-sentence pause:</span> <b id="sentencePauseText">2.8 s</b><input
+              type="range" min="1500" max="5000" step="100" value="2800" id="optSentencePause"></label>
         </div>
-        <div class="row" style="margin-top:10px">
-          <input type="text" id="testText" value="Hello" maxlength="16" style="flex:1">
+        <div class="row mt-10">
+          <input type="text" id="testText" value="Hello" maxlength="16" class="flex-1" aria-label="Test output text" title="Test output text" placeholder="Hello">
           <button id="testBtn" data-i18n="test_btn">Test LCD + speaker</button>
         </div>
       </section>
@@ -1531,8 +1574,8 @@
             data-i18n="sim_badge">synthetic glove data</span></h2>
         <label class="check"><input type="checkbox" id="simAuto"> <span data-i18n="sim_auto">Generate a random gesture
             every few seconds</span></label>
-        <div class="row" style="margin-top:10px" id="simButtons"></div>
-        <div class="row" style="margin-top:8px"><button class="small" data-pose="open" id="simOpen"
+        <div class="row mt-10" id="simButtons"></div>
+        <div class="row mt-8"><button class="small" data-pose="open" id="simOpen"
             data-i18n="sim_open">Hold open hand</button><button class="small" data-pose="fist" id="simFist"
             data-i18n="sim_fist">Hold fist</button></div>
       </section>
@@ -1615,7 +1658,7 @@
           speak_unknown: 'Speak "Unknown gesture"',
           speech_pitch: "Voice tone (Pitch):",
           min_conf: "Minimum confidence:",
-          sentence_pause: "Sentence pause:",
+          sentence_pause: "End-of-sentence pause:",
           speech_rate: "Speech rate:",
           voice_label: "Voice",
           test_btn: "Test LCD + speaker",
@@ -1636,7 +1679,7 @@
           sentence_placeholder: "Start signing words... (e.g. Hi → I am → Mohamed)",
           speak_sentence_btn: "🔊 Speak Now",
           clear_sentence_btn: "🗑️ Clear",
-          sentence_auto_hint: "Auto-speaking full sentence on pause...",
+          sentence_auto_hint: "Ready for next sign (natural pause allowed)...",
           sentence_completed: "Sentence Complete!",
           latest_single_word: "Latest single word & confidence",
           train_mode_label: "Training Sensors Mode:",
@@ -1712,7 +1755,7 @@
           speak_unknown: 'نطق "إشارة غير معروفة"',
           speech_pitch: "نبرة الصوت (مراهق):",
           min_conf: "الحد الأدنى للثقة:",
-          sentence_pause: "مهلة تكوين الجملة:",
+          sentence_pause: "مهلة انتهاء الجملة:",
           speech_rate: "سرعة النطق:",
           voice_label: "الصوت",
           test_btn: "اختبار الشاشة والصوت",
@@ -1733,7 +1776,7 @@
           sentence_placeholder: "ابدأ بأداء الإشارات... (مثال: مرحباً ← أنا ← محمد)",
           speak_sentence_btn: "🔊 نطق الآن",
           clear_sentence_btn: "🗑️ مسح",
-          sentence_auto_hint: "سيتم نطق الجملة بالكامل تلقائياً عند التوقف...",
+          sentence_auto_hint: "جاهز للإشارة التالية (الوقفة الطبيعية مسموحة)...",
           sentence_completed: "اكتملت الجملة!",
           latest_single_word: "آخر كلمة مكتشفة ونسبة الثقة",
           train_mode_label: "نمط حساسات التدريب:",
@@ -2422,8 +2465,10 @@
         $('optUnknown').checked = o.speakUnknown;
         $('optMinConf').value = o.minConfidence;
         $('minConfText').textContent = Math.round(o.minConfidence * 100) + '%';
-        const pauseMs = o.sentencePauseMs || 2200;
+        const pauseMs = o.sentencePauseMs || 2800;
         sentenceEngine.pauseTimeoutMs = pauseMs;
+        if (typeof o.interWordPauseMs === 'number') sentenceEngine.interWordPauseMs = o.interWordPauseMs;
+        if (typeof o.signStableMs === 'number') sentenceEngine.signStableMs = o.signStableMs;
         if ($('optSentencePause')) $('optSentencePause').value = pauseMs;
         if ($('sentencePauseText')) $('sentencePauseText').textContent = (pauseMs / 1000).toFixed(1) + ' s';
         if (o.mode === 'word') {
@@ -2503,104 +2548,230 @@
       }
 
 
-      // ---------- Sentence Engine ----------
+      // ---------- Sentence Engine (Sentence Mode only; Word Mode is untouched) ----------
       const sentenceEngine = {
         enabled: true,
         buffer: [],
         pauseTimer: null,
-        pauseTimeoutMs: 2200,
+        interWordTimer: null,
+        stableTimer: null,
+        pendingSign: null,
+        pauseTimeoutMs: 2800,     // Total stillness after last NEW sign -> end of sentence
+        interWordPauseMs: 1100,   // Natural pause window between words (strictly < pauseTimeoutMs)
+        signStableMs: 350,        // Brief stability check to reject mid-transition movements
+        minSignDurationMs: 200,   // Reject ultra-short accidental flicks/transitions
         pausedForGesture: false,
         lastWordTime: 0,
-        lastRawWord: null,
+        lastCommittedWord: null,  // Hold-lock: never repeat same sign until a NEW sign is made
 
-        addWord(rawWord, conf, source) {
+        _clearTimers() {
+          if (this.pauseTimer) { clearTimeout(this.pauseTimer); this.pauseTimer = null; }
+          if (this.interWordTimer) { clearTimeout(this.interWordTimer); this.interWordTimer = null; }
+        },
+
+        _clearPending() {
+          if (this.stableTimer) { clearTimeout(this.stableTimer); this.stableTimer = null; }
+          this.pendingSign = null;
+        },
+
+        _setHint(enText, arText) {
+          const hint = $('sentenceHint');
+          if (hint) hint.textContent = currentLang === 'ar' ? arText : enText;
+        },
+
+        _syncLiveLcd(isComplete = false) {
+          if (!this.buffer.length) return;
+          const isAr = currentLang === 'ar';
+          const displaySentence = this.buffer.map(b => (isAr ? translateWord(b.raw, 'ar') : translateWord(b.raw, 'en'))).join(' ').trim();
+          const asciiSentence = this.buffer.map(b => translateWord(b.raw, 'en') || b.raw).join(' ').trim();
+
+          if ($('lcd')) {
+            let lcdL1 = isComplete ? (isAr ? 'اكتملت الجملة' : 'Sentence Ready:') : 'Sentence:';
+            let lcdL2 = displaySentence.substring(0, 16);
+            if (displaySentence.length > 16) {
+              let splitIdx = 16;
+              const spaceIdx = displaySentence.lastIndexOf(' ', 16);
+              if (spaceIdx > 0) splitIdx = spaceIdx;
+              lcdL1 = displaySentence.substring(0, splitIdx).trim();
+              lcdL2 = displaySentence.substring(splitIdx).trim().substring(0, 16);
+            } else if (displaySentence.includes(' ')) {
+              lcdL1 = displaySentence;
+              lcdL2 = isComplete ? (isAr ? 'اكتملت الجملة' : 'Sentence Complete') : (isAr ? 'جاري التجميع...' : 'Building...');
+            }
+            $('lcd').textContent = lcdL1 + '\n' + lcdL2;
+          }
+
+          if (!isComplete && asciiSentence) {
+            // Immediately mirror the growing sentence on the physical Receiver LCD without speaking
+            send({ cmd: 'updateLcd', lcdText: asciiSentence });
+          }
+        },
+
+        addWord(rawWord, conf, source, duration) {
           this.pausedForGesture = false;
           if (!rawWord || rawWord === 'Unknown' || rawWord === 'غير معروف') {
-            this.resumeIfPaused();
+            this.resumeRemainingTimer();
+            return;
+          }
+
+          // Reject ultra-short accidental flicks / natural transition movements between signs
+          if (typeof duration === 'number' && duration > 0 && duration < this.minSignDurationMs) {
+            this.resumeRemainingTimer();
+            return;
+          }
+
+          const norm = String(rawWord).trim().toLowerCase();
+
+          // Hold-lock: if user is still holding the same sign, NEVER repeat it and do NOT restart EoS timer
+          if (this.lastCommittedWord !== null && norm === this.lastCommittedWord) {
+            this.resumeRemainingTimer();
+            return;
+          }
+
+          // Sign stabilization: wait briefly to ensure the hand stabilized on this sign
+          // and is not just passing through an intermediate shape during a natural transition.
+          this._clearPending();
+          this.pendingSign = { rawWord, norm, conf, source, at: Date.now() };
+
+          if (this.signStableMs <= 0) {
+            this.commitPending();
+            return;
+          }
+
+          this._setHint('Stabilizing sign...', 'جاري تثبيت الإشارة...');
+          this.stableTimer = setTimeout(() => {
+            this.commitPending();
+          }, this.signStableMs);
+        },
+
+        commitPending() {
+          if (this.stableTimer) { clearTimeout(this.stableTimer); this.stableTimer = null; }
+          const p = this.pendingSign;
+          this.pendingSign = null;
+          if (!p) return;
+
+          // Re-verify hold-lock before committing
+          if (this.lastCommittedWord !== null && p.norm === this.lastCommittedWord) {
+            this.resumeRemainingTimer();
             return;
           }
 
           const now = Date.now();
-          if (rawWord === this.lastRawWord && (now - this.lastWordTime) < 1800) {
-            this.resetTimer();
-            return;
-          }
-          this.lastRawWord = rawWord;
+          this.lastCommittedWord = p.norm;
           this.lastWordTime = now;
 
-          const display = (currentLang === 'ar') ? translateWord(rawWord, 'ar') : translateWord(rawWord, 'en');
+          const display = (currentLang === 'ar') ? translateWord(p.rawWord, 'ar') : translateWord(p.rawWord, 'en');
           this.buffer.push({
-            raw: rawWord,
+            raw: p.rawWord,
             display: display,
-            conf: conf,
+            conf: p.conf,
             at: now
           });
 
-          const hint = $('sentenceHint');
-          if (hint) hint.textContent = currentLang === 'ar' ? I18N.ar.sentence_auto_hint : I18N.en.sentence_auto_hint;
+          // Immediately display on Dashboard and physical LCD (NO speech until sentence finishes!)
           this.render();
-          this.resetTimer();
+          this._syncLiveLcd(false);
+          this.startEndOfSentenceWatch();
         },
 
         onPhaseChange(phase) {
-          if (!this.enabled || !this.buffer.length) return;
+          if (!this.enabled) return;
           if (phase === 'active') {
-            // Pause the sentence countdown while the user is actively signing the next word!
-            if (this.pauseTimer) {
-              clearTimeout(this.pauseTimer);
-              this.pauseTimer = null;
+            // If a candidate sign was still stabilizing when the hand immediately moved again,
+            // it was a natural transition movement between signs — discard it!
+            if (this.pendingSign) {
+              this._clearPending();
             }
+            if (!this.buffer.length) return;
+            // Pause End-of-Sentence detection while user is actively signing the next word
+            this._clearTimers();
             this.pausedForGesture = true;
             const fill = $('sentenceProgressFill');
             if (fill) {
               fill.style.transition = 'none';
               fill.style.transform = 'scaleX(1)';
             }
-            const hint = $('sentenceHint');
-            if (hint) hint.textContent = currentLang === 'ar' ? 'جاري أداء الكلمة التالية...' : 'Signing next word...';
+            this._setHint('Signing next word...', 'جاري أداء الكلمة التالية...');
           } else if (phase === 'waiting' && this.pausedForGesture) {
-            this.resumeIfPaused();
+            this.resumeRemainingTimer();
           }
         },
 
         resumeIfPaused() {
+          this.resumeRemainingTimer();
+        },
+
+        resumeRemainingTimer() {
           if (!this.enabled || !this.buffer.length) return;
-          if (this.pausedForGesture || !this.pauseTimer) {
+          if (this.pendingSign) return; // Let pending sign finish stabilizing
+          if (this.pausedForGesture || (!this.pauseTimer && !this.interWordTimer)) {
             this.pausedForGesture = false;
-            const hint = $('sentenceHint');
-            if (hint) hint.textContent = currentLang === 'ar' ? I18N.ar.sentence_auto_hint : I18N.en.sentence_auto_hint;
-            this.resetTimer();
+            const totalMs = Math.max(this.interWordPauseMs + 800, this.pauseTimeoutMs);
+            const elapsed = this.lastWordTime ? (Date.now() - this.lastWordTime) : 0;
+            // Resume remaining EoS time instead of restarting the full timer from 0
+            const remaining = Math.max(600, totalMs - elapsed);
+            this.startEndOfSentenceWatch(remaining);
           }
         },
 
-        resetTimer() {
-          if (this.pauseTimer) clearTimeout(this.pauseTimer);
+        startEndOfSentenceWatch(remainingOverrideMs) {
+          this._clearTimers();
           this.pausedForGesture = false;
 
+          const totalMs = Math.max(this.interWordPauseMs + 800, this.pauseTimeoutMs);
+          const eosPhaseMs = totalMs - this.interWordPauseMs;
           const bar = $('sentenceProgressBar');
           const fill = $('sentenceProgressFill');
-          if (bar) bar.classList.add('active');
-          if (fill) {
-            fill.style.transition = 'none';
-            fill.style.transform = 'scaleX(1)';
-            setTimeout(() => {
-              if (fill && !this.pausedForGesture) {
-                fill.style.transition = 'transform ' + this.pauseTimeoutMs + 'ms linear';
-                fill.style.transform = 'scaleX(0)';
-              }
-            }, 20);
+
+          const startEosCountdown = (countdownMs) => {
+            this._setHint('Hand still — finishing sentence...', 'ثبات اليد — جاري إنهاء الجملة ونطقها...');
+            if (bar) bar.classList.add('active');
+            if (fill) {
+              fill.style.transition = 'none';
+              fill.style.transform = 'scaleX(1)';
+              setTimeout(() => {
+                if (fill && !this.pausedForGesture && this.pauseTimer) {
+                  fill.style.transition = 'transform ' + countdownMs + 'ms linear';
+                  fill.style.transform = 'scaleX(0)';
+                }
+              }, 20);
+            }
+            this.pauseTimer = setTimeout(() => {
+              this.finalizeSentence();
+            }, countdownMs);
+          };
+
+          if (typeof remainingOverrideMs === 'number') {
+            const rem = Math.max(600, remainingOverrideMs);
+            if (rem > eosPhaseMs) {
+              const waitInter = rem - eosPhaseMs;
+              if (bar) bar.classList.remove('active');
+              this._setHint(I18N.en.sentence_auto_hint, I18N.ar.sentence_auto_hint);
+              this.interWordTimer = setTimeout(() => {
+                this.interWordTimer = null;
+                if (!this.pausedForGesture && this.buffer.length) startEosCountdown(eosPhaseMs);
+              }, waitInter);
+            } else {
+              startEosCountdown(rem);
+            }
+            return;
           }
 
-          this.pauseTimer = setTimeout(() => {
-            this.finalizeSentence();
-          }, this.pauseTimeoutMs);
+          // Stage 1: Natural Inter-Word Pause Window (hand can pause briefly between words without speaking)
+          if (bar) bar.classList.remove('active');
+          this._setHint(I18N.en.sentence_auto_hint, I18N.ar.sentence_auto_hint);
+          this.interWordTimer = setTimeout(() => {
+            this.interWordTimer = null;
+            if (!this.pausedForGesture && this.buffer.length) {
+              // Stage 2: Stillness exceeded natural inter-word pause -> End-of-Sentence countdown
+              startEosCountdown(eosPhaseMs);
+            }
+          }, this.interWordPauseMs);
         },
 
         finalizeSentence() {
-          if (this.pauseTimer) {
-            clearTimeout(this.pauseTimer);
-            this.pauseTimer = null;
-          }
+          this._clearPending();
+          this._clearTimers();
           this.pausedForGesture = false;
           const bar = $('sentenceProgressBar');
           if (bar) bar.classList.remove('active');
@@ -2620,6 +2791,8 @@
             setTimeout(() => container.classList.remove('completed'), 1200);
           }
 
+          this._setHint(I18N.en.sentence_completed, I18N.ar.sentence_completed);
+
           const browserSpeak = !!($('optBrowserSpeak') && $('optBrowserSpeak').checked);
           if (browserSpeak) {
             speakTeenager(fullSentence, currentLang);
@@ -2629,36 +2802,23 @@
           const lcdSentence = this.buffer.map(b => translateWord(b.raw, 'en') || b.raw).join(' ').trim();
           send({ cmd: 'speakSentence', text: spokenSentence, lcdText: lcdSentence, skipSpeak: browserSpeak });
 
-          if ($('lcd')) {
-            let lcdL1 = 'SignSpeaker:';
-            let lcdL2 = fullSentence.substring(0, 16);
-            if (fullSentence.length > 16) {
-              let splitIdx = 16;
-              const spaceIdx = fullSentence.lastIndexOf(' ', 16);
-              if (spaceIdx > 0) splitIdx = spaceIdx;
-              lcdL1 = fullSentence.substring(0, splitIdx).trim();
-              lcdL2 = fullSentence.substring(splitIdx).trim().substring(0, 16);
-            } else if (fullSentence.includes(' ')) {
-              lcdL1 = fullSentence;
-              lcdL2 = isAr ? 'اكتملت الجملة' : 'Sentence Complete';
-            }
-            $('lcd').textContent = lcdL1 + '\n' + lcdL2;
-          }
+          this._syncLiveLcd(true);
 
           this.buffer = [];
-          this.lastRawWord = null;
+          this.lastCommittedWord = null;
+          this.lastWordTime = 0;
         },
 
         clear() {
-          if (this.pauseTimer) {
-            clearTimeout(this.pauseTimer);
-            this.pauseTimer = null;
-          }
+          this._clearPending();
+          this._clearTimers();
           this.pausedForGesture = false;
           this.buffer = [];
-          this.lastRawWord = null;
+          this.lastCommittedWord = null;
+          this.lastWordTime = 0;
           const bar = $('sentenceProgressBar');
           if (bar) bar.classList.remove('active');
+          this._setHint(I18N.en.sentence_auto_hint, I18N.ar.sentence_auto_hint);
           this.render(true);
         },
 
@@ -2714,7 +2874,7 @@
         $('predDetail').textContent = (o.spoken ? (currentLang === 'ar' ? '🔊 ناطق مراهق  ' : '🔊 teenager voice  ') : '') + (o.lcdSent ? (currentLang === 'ar' ? '▤ شاشة LCD' : '▤ LCD') : '');
 
         if (sentenceEngine.enabled && !isSentence && o.source !== 'test') {
-          sentenceEngine.addWord(o.text, o.confidence, o.source);
+          sentenceEngine.addWord(o.text, o.confidence, o.source, o.duration);
         } else {
           S.history.unshift(Object.assign({}, o, { displayText: displayWord }));
           S.history = S.history.slice(0, 30);
@@ -3084,7 +3244,9 @@
           const enWord = b.dataset.sim;
           const arWord = b.dataset.ar;
           const wordToSpeak = (currentLang === 'ar') ? arWord : enWord;
-          speakTeenager(wordToSpeak, currentLang);
+          if (!sentenceEngine.enabled) {
+            speakTeenager(wordToSpeak, currentLang);
+          }
           send({ cmd: 'simGesture', label: enWord });
         }
       });
