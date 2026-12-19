@@ -45,10 +45,11 @@ Developed under the strategic partnership of **STA (Smart Technology Academy)** 
 - **Bilingual Interface (English & Arabic)**: Instant one-click toggle between English (`LTR`) and Arabic (`RTL`) across all dashboard cards, hints, badges, and status tables.
 
 ### 2. 💬 Hero Sentence Builder (Sentence Mode vs. Word Mode)
-- **Sentence Mode**: Seamlessly chains multiple gestures (e.g. `Hi` → `I am` → `Mohamed`) into a complete sentence (`Hi I am Mohamed`).
-- **Smart Pause Detection**: An animated progress bar tracks quiet duration; when you pause signing, the entire sentence is automatically spoken in one fluent statement.
+- **Sentence Mode**: Seamlessly chains multiple gestures (e.g. `Hi` → `I am` → `Mohamed`) into a complete sentence (`Hi I am Mohamed`), with transition filtering and hold-lock deduplication.
+- **Two-Stage Pause Detection**: Configurable `interWordPauseMs` (`1100 ms`), `signStableMs` (`350 ms`), and `sentencePauseMs` (`2800 ms`) track quiet duration via an animated progress bar and automatically speak the full sentence when signing pauses.
+- **Immediate LCD Sync**: Sends `updateLcd` commands as each word is chained so both the virtual and hardware 16×2 LCD update in real time (held for `4.5s`).
 - **Word Mode**: Traditional word-by-word instant speech and LCD feedback.
-- **Mode Persistence**: Active mode (word/sentence) is persisted in output.json and re-applied on dashboard reconnect.
+- **Mode Persistence**: Active mode (`word`/`sentence`) and timing settings are persisted in `data/output.json` and re-applied on dashboard reconnect.
 - **Manual Overrides**: Instant **"Speak Now"** and **"Clear"** controls.
 
 ### 3. 🎙️ Natural Youthful / Teenager Voice
@@ -93,7 +94,7 @@ Choose which physical sensors train the AI model:
 - Mosquitto or Aedes MQTT Broker (`npx aedes-cli` fallback built into `mqtt\start-broker.cmd`)
 
 ### Quick Launch (One-Click)
-Run `start-system.cmd` from the project root to automatically start the MQTT broker, launch Node-RED, and open the SignSpeaker cockpit in your browser.
+Run `start-system.cmd` from the project root to automatically start the MQTT broker, launch Node-RED, wait for Node-RED to come online and auto-deploy `node-red/build-flows.js`, and open the SignSpeaker cockpit at `http://127.0.0.1:1880/glove/dashboard`.
 
 ### 1. Launch MQTT Broker
 ```cmd
@@ -169,7 +170,8 @@ Open the dashboard and select your data source in the **Connection** panel:
 ├── Logos/                    # High-res STA and AIO partnership logos
 ├── mqtt/                     # Local broker configurations, credentials.json, and launch scripts
 ├── build_landing.js          # Landing page generator script
-├── start-system.cmd          # One-click launcher (MQTT broker + Node-RED + Cockpit)
+├── Sentence_Mode_Demo.mp4    # Sentence Mode demonstration video
+├── start-system.cmd          # One-click 4-step launcher (MQTT + Node-RED + auto-deploy + Cockpit)
 ├── CODEBASE.md               # Complete system architecture & technical reference
 ├── LANDING_PAGE_GUIDE.md     # Landing page documentation & user guide
 ├── GITHUB_CREDENTIALS.md     # Git remotes, SSH/HTTPS authentication guide

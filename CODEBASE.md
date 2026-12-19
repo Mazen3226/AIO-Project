@@ -430,7 +430,7 @@ The web interfaces are served directly by Node-RED via `serve-dashboard.js`:
 Key Cockpit Capabilities:
 - **Real-Time Telemetry Stream**: Connects via HTML5 WebSocket to `ws://127.0.0.1:1880/ws/glove`.
 - **Bilingual & Theme Support**: Instant English (`LTR`) / Arabic (`RTL` with Cairo font) toggle and Dark / Light theme persistence.
-- **Hero Sentence Builder**: Supports **Sentence Mode** (chains gestures with smart pause detection and progress bar) and **Word Mode**, persisted in `data/output.json`.
+- **Hero Sentence Builder**: Supports **Sentence Mode** (chains gestures with transition filtering, hold-lock deduplication, two-stage EoS pause detection via `interWordPauseMs` / `signStableMs` / `sentencePauseMs`, and immediate `updateLcd` sync) and **Word Mode**, persisted in `data/output.json`.
 - **Live Waveform Charts**: Rendered using Canvas/Chart.js, visualizing 3-axis angular velocity and 5 flex sensor channels.
 - **Interactive Hand Posture Visualization**: SVG/Canvas hand skeleton articulating 5 finger joints based on bend percentages $(0\% - 100\%)$.
 - **Calibration Wizard**: Two-step visual guide ("1. Open Hand", "2. Fist") with built-in default fallback bounds (`DEF_STRAIGHT`, `DEF_BENT`).
@@ -459,7 +459,7 @@ From the project root, run:
 ```cmd
 start-system.cmd
 ```
-This automatically launches the MQTT broker, starts Node-RED, and opens `http://127.0.0.1:1880/glove` in your default browser.
+This 4-step launcher automatically starts the MQTT broker, launches Node-RED, waits for Node-RED to become ready and auto-deploys `node-red/build-flows.js`, and opens `http://127.0.0.1:1880/glove/dashboard` in your default browser.
 
 ### Manual Launch
 #### Step 1: Start the MQTT Broker
@@ -508,7 +508,8 @@ SignSpeaker Project/
 ├── README.md                       <-- Quick-start guide and system overview
 ├── LANDING_PAGE_GUIDE.md           <-- Web landing page & marketing documentation
 ├── GITHUB_CREDENTIALS.md           <-- Git remotes, SSH/HTTPS authentication guide
-├── start-system.cmd                <-- One-click launcher (MQTT broker + Node-RED + browser)
+├── start-system.cmd                <-- One-click 4-step launcher (MQTT + Node-RED + auto-deploy + browser)
+├── Sentence_Mode_Demo.mp4          <-- Sentence Mode demonstration video
 ├── build_landing.js                <-- Landing page generator script
 │
 ├── dashboard/
