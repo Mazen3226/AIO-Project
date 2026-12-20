@@ -14,7 +14,7 @@ const DEFAULTS = {
     mode: 'sentence',
     sentencePauseMs: 2800,
     interWordPauseMs: 1100,
-    signStableMs: 350,
+    signStableMs: 0,
     browserSpeak: true
 };
 

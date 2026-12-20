@@ -2558,8 +2558,9 @@
         pendingSign: null,
         pauseTimeoutMs: 2800,     // Total stillness after last NEW sign -> end of sentence
         interWordPauseMs: 1100,   // Natural pause window between words (strictly < pauseTimeoutMs)
-        signStableMs: 350,        // Brief stability check to reject mid-transition movements
-        minSignDurationMs: 200,   // Reject ultra-short accidental flicks/transitions
+        signStableMs: 0,          // Instant commit once Gesture Engine settles (0ms extra delay)
+        minSignDurationMs: 220,   // Reject ultra-short accidental flicks/transitions
+        transitionGuardMs: 280,   // Ignore weak post-sign release/transition artifacts right after a word
         pausedForGesture: false,
         lastWordTime: 0,
         lastCommittedWord: null,  // Hold-lock: never repeat same sign until a NEW sign is made
@@ -2616,6 +2617,13 @@
 
           // Reject ultra-short accidental flicks / natural transition movements between signs
           if (typeof duration === 'number' && duration > 0 && duration < this.minSignDurationMs) {
+            this.resumeRemainingTimer();
+            return;
+          }
+
+          // Reject weak/noisy transition shapes immediately after committing the previous word
+          const sinceLast = this.lastWordTime ? (Date.now() - this.lastWordTime) : Infinity;
+          if (sinceLast < this.transitionGuardMs && typeof conf === 'number' && conf < 0.85) {
             this.resumeRemainingTimer();
             return;
           }
