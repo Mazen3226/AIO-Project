@@ -1,0 +1,4 @@
+Typefaces: Bodoni Moda and Instrument Sans, SIL Open Font License 1.1 (see fonts/).
+School hall environment and wood texture: Poly Haven, CC0.
+Hand shape the glove is modelled on: MIT licence (see LICENSE-hand-model.md).
+Everything else (glove, Vision Box, components, animations) was modelled for this project. Rendered with Blender Cycles.

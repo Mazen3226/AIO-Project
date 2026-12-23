@@ -12,7 +12,7 @@ $types = @{
   '.css' = 'text/css; charset=utf-8'; '.json' = 'application/json'
   '.txt' = 'text/plain; charset=utf-8'; '.md' = 'text/plain; charset=utf-8'
   '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.jpeg' = 'image/jpeg'; '.svg' = 'image/svg+xml'
-  '.woff2' = 'font/woff2'; '.woff' = 'font/woff'; '.mp4' = 'video/mp4'; '.glb' = 'model/gltf-binary'
+  '.webp' = 'image/webp'; '.ttf' = 'font/ttf'; '.mp4' = 'video/mp4'; '.bin' = 'application/octet-stream'
 }
 
 # Find a free port, starting at $Port.
@@ -26,12 +26,20 @@ if (-not $listener) { Write-Host "Could not open a local port between $Port and 
 
 $url = "http://localhost:$Port/"
 Write-Host ''
-Write-Host '  SignSpeaker - Cinematic Defense' -ForegroundColor Red
-Write-Host "  Running at $url" -ForegroundColor Cyan
-Write-Host '  Keys: arrows / clicker = next & back,  F = full screen,  H = hide controls'
+Write-Host '  SignSpeaker presentation'
+Write-Host "  Running at $url"
+Write-Host ''
+Write-Host '  Next / back : arrow keys, space, click, or a presentation clicker'
+Write-Host '  Turn a device : drag it with the mouse, or press R'
+Write-Host '  Full screen : F          Pause : P          Black screen : B'
+Write-Host ''
 Write-Host '  Keep this window open while presenting. Close it to stop.'
 Write-Host ''
-if (-not $NoBrowser) { Start-Process $url }
+if (-not $NoBrowser) {
+  # own window without tabs or address bar when Edge or Chrome is there, else the default browser
+  $app = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+  if ($app) { Start-Process -FilePath $app -ArgumentList "--app=$($url)?full", '--start-maximized' } else { Start-Process "$($url)?full" }
+}
 
 $rootFull = [System.IO.Path]::GetFullPath($root)
 while ($listener.IsListening) {
@@ -62,7 +70,7 @@ while ($listener.IsListening) {
         $res.ContentLength64 = $count
         if ($req.HttpMethod -ne 'HEAD') {
           $fs.Position = $start
-          $buf = New-Object byte[] 65536
+          $buf = New-Object byte[] 1048576
           while ($count -gt 0) {
             $n = $fs.Read($buf, 0, [int][Math]::Min($buf.Length, $count))
             if ($n -le 0) { break }

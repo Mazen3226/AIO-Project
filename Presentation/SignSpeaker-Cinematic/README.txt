@@ -1,48 +1,40 @@
-SignSpeaker - Cinematic Defense (offline copy)
-==============================================
+SignSpeaker - interactive 3D presentation
+=========================================
 
 HOW TO RUN
   1. Double-click "Start Presentation.cmd".
-     A small window opens (the local server) and the presentation opens in your browser.
-  2. Press F for full screen.
+     A small window opens (a local server) and the presentation opens by itself.
+  2. Click once, or press any arrow key, to begin. It goes full screen.
   3. Keep the small window open while presenting. Close it when you are done.
 
-  Nothing needs to be installed and no internet connection is needed.
-  Use Microsoft Edge or Google Chrome (both support WebGL).
-  Opening index.html directly by double-click does NOT work: browsers block
-  3D modules on file:// pages, which is why the launcher exists.
-
-  Alternative if you have Python:  python -m http.server 8765   (in this folder)
-  then open http://localhost:8765/
+  No installation and no internet connection are needed. Windows, with Microsoft Edge or Google Chrome.
+  Opening index.html directly does not work: use the launcher.
 
 CONTROLS
-  Right arrow / Down / Page Down / Space / Enter / clicker  - next chapter
-  Left arrow / Up / Page Up / Backspace / clicker          - previous chapter
-  Click on the 3D view = next,  right-click = previous
-  Home / End = first / last chapter
-  F = full screen,  H = hide the on-screen controls
-  Add ?quality=low to the address if the computer is slow.
+  Right arrow / Space / Page Down / click / clicker   next
+  Left arrow / Page Up / right-click                  back
+  Drag the glove or the Vision Box (slide 3)          turn it
+  R                                                   full 360 turn (slide 3), or replay the test video (slide 11)
+  Home / End                                          first / last slide
+  F  full screen      P  pause      B  black screen
+  Move the mouse to show the slide bar at the bottom, then click a part to jump to that slide.
+  Open one slide directly: add ?slide=7 to the address.
 
-EDIT THE CREDITS
-  Open index.html in a text editor and find SIGNSPEAKER_CONFIG near the top:
-    team: '[Team member names]', supervisor: '[Supervisor name]', year: '[Academic year]'
-  Replace the text in quotes, save, and reload the page.
+THE 15 SLIDES
+   1 Introduction            6 Circuit design              11 Real testing (your video)
+   2 The problem             7 CAD design in SolidWorks    12 Features
+   3 Project overview        8 System architecture         13 Vision Box
+   4 Objectives              9 Software                    14 LCD display
+   5 Hardware components    10 Recognition and training    15 Closing
 
-NOTES ON ACCURACY
-  - 3D parts are representations of the real components, modelled from the
-    prototype photo and the SolidWorks files.
-  - The MPU6050 is not visible in the prototype photo; its position on the board
-    is an estimate. The 5 V boost module and the Li-Po -> boost -> ESP32 power path
-    are inferred from the photo.
-  - DFPlayer Mini + speaker are shown as red outlines because they are planned,
-    not built.
-  - The dashboard video on the laptop was recorded with the simulator input.
-  - Accuracy figures are the leave-one-out results from the project's own data.
+ACCURACY NOTES
+  - The 3D models follow the project's SolidWorks images. The glove's board is drawn compact, at about 80% of
+    real scale next to the hand.
+  - Pin numbers, the 25 Hz rate, 3 nearest neighbours, 60% confidence and the 2.8 s pause come from the
+    project's own firmware and documentation.
+  - The dashboard picture on slide 12 was recorded with the simulator input.
 
 FILES
-  index.html, js/      the presentation
-  vendor/three/        three.js r170 (MIT licence, header in three.module.js)
-  fonts/               Archivo font (SIL Open Font License, fonts/OFL.txt)
-  assets/              project photos, CAD renders, demo videos,
-                       hand model licence (MIT, assets/LICENSE-hand-model.md)
-  serve.ps1            the local server used by "Start Presentation.cmd"
+  index.html, js/   the presentation          seq/     rendered 3D shots
+  media/            the real test video       img/     component, CAD and dashboard pictures
+  fonts/            typefaces                 CREDITS.txt  licences
