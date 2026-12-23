@@ -5,8 +5,6 @@ package-lock.json
 # Environment and secrets
 *.env
 *.env.local
-firmware/**/secrets.h
-!firmware/**/secrets.example.h
 
 # Scratch & Temporary files
 scratch/
