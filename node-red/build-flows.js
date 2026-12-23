@@ -22,8 +22,7 @@ const LIB = {
     path: { var: 'path', module: 'path' },
     serialport: { var: 'SerialPortLib', module: 'serialport' },
     cp: { var: 'cp', module: 'child_process' },
-    dgram: { var: 'dgram', module: 'dgram' },
-    os: { var: 'os', module: 'os' }
+    dgram: { var: 'dgram', module: 'dgram' }
 };
 
 function fn(id, name, file, outputs, libs, x, y, wires) {
@@ -104,7 +103,7 @@ const nodes = [
         broker: 'ss_mqtt_broker', x: 620, y: 100, wires: []
     },
 
-    fn('ss_serial', 'Serial Manager', 'serial-manager', 3, ['serialport', 'fs', 'path', 'dgram', 'os'], 340, 160,
+    fn('ss_serial', 'Serial Manager', 'serial-manager', 3, ['serialport', 'fs', 'path', 'dgram'], 340, 160,
         [['ss_engine', 'ss_logger', 'ss_toui'], ['ss_toui'], ['ss_mqtt_rx_out']]),
     fn('ss_engine', 'Gesture Engine', 'gesture-engine', 3, ['fs', 'path'], 580, 160,
         [['ss_dataset'], ['ss_toui'], ['ss_serial']]),

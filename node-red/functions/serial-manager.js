@@ -143,26 +143,6 @@ function trackLcd(line) {
     }
 }
 
-function getBroadcastAddrs() {
-    const addrs = new Set(['255.255.255.255']);
-    if (typeof os === 'undefined') return Array.from(addrs);
-    try {
-        const ifaces = os.networkInterfaces();
-        for (const list of Object.values(ifaces)) {
-            for (const info of (list || [])) {
-                if (info.family !== 'IPv4' || info.internal || !info.address || !info.netmask) continue;
-                const ip = info.address.split('.').map(Number);
-                const mask = info.netmask.split('.').map(Number);
-                if (ip.length === 4 && mask.length === 4) {
-                    const bcast = ip.map((v, i) => (v | (~mask[i] & 255))).join('.');
-                    addrs.add(bcast);
-                }
-            }
-        }
-    } catch (e) { }
-    return Array.from(addrs);
-}
-
 function write(line) {
     line = String(line).replace(/[\r\n]/g, ' ');
     if (line !== 'H') {
@@ -172,10 +152,10 @@ function write(line) {
     if (st.port && st.port.isOpen) st.port.write(line + '\n');
     if (st.mqtt.link === 'connected') node.send([null, null, { topic: RX_CMD, payload: line }]);
     if (udpSock) {
-        const buf = Buffer.from(line, 'utf8');
-        for (const addr of getBroadcastAddrs()) {
-            try { udpSock.send(buf, 0, buf.length, UDP_CMD_PORT, addr); } catch (e) { }
-        }
+        try {
+            const buf = Buffer.from(line, 'utf8');
+            udpSock.send(buf, 0, buf.length, UDP_CMD_PORT, '255.255.255.255');
+        } catch (e) { }
     }
 }
 

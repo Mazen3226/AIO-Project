@@ -249,9 +249,10 @@ bool connectWiFi(bool showOnLcd) {
     net.setNoDelay(true);
     if (hasLearnedBroker) mqtt.setServer(learnedBrokerIp, MQTT_PORT);
     else mqtt.setServer(currentMqttHost, MQTT_PORT);
-    if (udpStarted) udp.stop();
-    udp.begin(UDP_CMD_PORT);
-    udpStarted = true;
+    if (!udpStarted) {
+      udp.begin(UDP_CMD_PORT);
+      udpStarted = true;
+    }
     Serial.printf("I,Wi-Fi connected, IP %s, channel %d, broker %s\n",
                   WiFi.localIP().toString().c_str(), WiFi.channel(), currentMqttHost);
     if (showOnLcd) {
@@ -302,7 +303,7 @@ void ensureMqtt() {
 // ---------- host (laptop) link ----------
 
 unsigned long lastHostMs = 0;
-const unsigned long HOST_TIMEOUT = 6000;
+const unsigned long HOST_TIMEOUT = 3000;
 String serialBuf;
 
 bool hostConnected() {
