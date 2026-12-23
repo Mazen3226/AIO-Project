@@ -36,9 +36,9 @@
 #define ESPNOW_FALLBACK_CHANNEL 1
 
 #define SEND_INTERVAL_MS 40
-#define WIFI_CONNECT_TIMEOUT_MS 10000
+#define WIFI_CONNECT_TIMEOUT_MS 6000
 #define MQTT_RETRY_MS 2000
-#define WIFI_RETRY_MS 20000  // rescan this often while no known network is connected
+#define WIFI_RETRY_MS 60000  // rescan every 60s if Wi-Fi is down so ESP-NOW stays smooth
 
 // Readings averaged per flex sensor per packet, to reduce ADC noise.
 #define FLEX_OVERSAMPLE 4
@@ -111,7 +111,6 @@ bool connectWiFi() {
   WiFi.setSleep(false);  // lower, steadier latency for 25 messages/s
   WiFi.setAutoReconnect(true);
   WiFi.disconnect();
-  lastWifiTry = millis();
 
   Serial.println("Wi-Fi: scanning...");
   int found = WiFi.scanNetworks();
@@ -140,6 +139,9 @@ bool connectWiFi() {
     Serial.printf("Wi-Fi: none of the %d known networks found (saw %d networks)\n",
                   (int)(sizeof(KNOWN_NETWORKS) / sizeof(KNOWN_NETWORKS[0])), found);
   }
+
+  // Set retry timestamp AFTER scan/connect finishes so ESP-NOW never stalls in a loop.
+  lastWifiTry = millis();
 
   if (best && WiFi.status() == WL_CONNECTED) {
     currentNet = best;

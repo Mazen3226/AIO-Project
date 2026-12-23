@@ -40,7 +40,7 @@
 // If the router changes channel, change this too (the sender prints its channel at boot).
 #define ESPNOW_CHANNEL 1
 
-#define WIFI_CONNECT_TIMEOUT_MS 10000
+#define WIFI_CONNECT_TIMEOUT_MS 6000
 #define MQTT_RETRY_MS 2000
 
 #define MQTT_TOPIC_CMD "signspeaker/receiver/cmd"
@@ -185,7 +185,7 @@ PubSubClient mqtt(net);
 String mqttClientId;
 unsigned long lastMqttTry = 0;
 unsigned long lastWifiTry = 0;
-#define WIFI_RETRY_MS 15000
+#define WIFI_RETRY_MS 60000
 const char *currentMqttHost = MQTT_HOST;
 
 void info(const String &text) {
@@ -200,14 +200,13 @@ String linkLine() {
   return "Waiting...";
 }
 
-bool connectWiFi() {
+bool connectWiFi(bool showOnLcd = true) {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // modem sleep drops ESP-NOW packets
   WiFi.setAutoReconnect(true);
   WiFi.disconnect();
-  lastWifiTry = millis();
 
-  lcdLines("SignSpeaker", "Scanning Wi-Fi..");
+  if (showOnLcd) lcdLines("SignSpeaker", "Scanning Wi-Fi..");
   int found = WiFi.scanNetworks();
   const KnownNetwork *best = nullptr;
   int bestRssi = -1000;
@@ -222,20 +221,20 @@ bool connectWiFi() {
   WiFi.scanDelete();
 
   if (best) {
-    lcdLines("Wi-Fi Connecting", best->ssid);
+    if (showOnLcd) lcdLines("Wi-Fi Connecting", best->ssid);
     Serial.printf("Wi-Fi: connecting to %s (%d dBm)\n", best->ssid, bestRssi);
     WiFi.begin(best->ssid, best->password);
     unsigned long start = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT_MS) {
-      delay(250);
+      delay(200);
     }
   } else {
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    unsigned long start = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT_MS) {
-      delay(250);
-    }
+    // Known network not in range — don't waste 10s blocking! Stay on ESP-NOW immediately.
+    Serial.println("I,Wi-Fi network not in range - staying on USB + ESP-NOW");
   }
+
+  // Record retry timestamp AFTER scan/connect finishes (not before!) so we don't spin in a loop.
+  lastWifiTry = millis();
 
   if (WiFi.status() == WL_CONNECTED) {
     if (best) currentMqttHost = best->mqttHost;
@@ -243,12 +242,15 @@ bool connectWiFi() {
     mqtt.setServer(currentMqttHost, MQTT_PORT);
     Serial.printf("I,Wi-Fi connected, IP %s, channel %d, broker %s\n",
                   WiFi.localIP().toString().c_str(), WiFi.channel(), currentMqttHost);
-    lcdLines("Wi-Fi OK", WiFi.localIP().toString());
-    delay(500);
+    if (showOnLcd) {
+      lcdLines("Wi-Fi OK", WiFi.localIP().toString());
+      delay(500);
+    }
     return true;
   } else {
-    // Keep ESP-NOW working on the router's channel while Wi-Fi keeps retrying.
-    Serial.println("I,Wi-Fi not connected (check secrets.h) - USB + ESP-NOW only, will keep retrying");
+    // Keep ESP-NOW working on the fallback channel while Wi-Fi is unavailable.
+    WiFi.disconnect(false);
+    Serial.println("I,Wi-Fi not connected (check secrets.h) - USB + ESP-NOW active");
     esp_wifi_set_promiscuous(true);
     esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
     esp_wifi_set_promiscuous(false);
@@ -339,17 +341,27 @@ unsigned long quietSince = 0;
 unsigned long cooldownUntil = 0;
 float minX, maxX, minY, maxY, minZ, maxZ;
 float peakX, peakY, peakZ;
+bool hasPrevFlex = false;
+int prevFlex[5] = { 0, 0, 0, 0, 0 };
+int minFlex[5], maxFlex[5];
+const int FLEX_START_DELTA = 140;
+const int FLEX_END_DELTA = 60;
 
-void resetGesture(const GyroData &d) {
+void resetGesture(const Packet &p) {
+  const GyroData &d = p.d;
   minX = maxX = d.gyroX;
   minY = maxY = d.gyroY;
   minZ = maxZ = d.gyroZ;
   peakX = fabs(d.gyroX);
   peakY = fabs(d.gyroY);
   peakZ = fabs(d.gyroZ);
+  for (int i = 0; i < 5; i++) {
+    minFlex[i] = maxFlex[i] = p.hasFlex ? p.flex[i] : 0;
+  }
 }
 
-void trackGesture(const GyroData &d) {
+void trackGesture(const Packet &p) {
+  const GyroData &d = p.d;
   minX = min(minX, d.gyroX);
   maxX = max(maxX, d.gyroX);
   minY = min(minY, d.gyroY);
@@ -359,6 +371,12 @@ void trackGesture(const GyroData &d) {
   peakX = max(peakX, (float)fabs(d.gyroX));
   peakY = max(peakY, (float)fabs(d.gyroY));
   peakZ = max(peakZ, (float)fabs(d.gyroZ));
+  if (p.hasFlex) {
+    for (int i = 0; i < 5; i++) {
+      minFlex[i] = min(minFlex[i], p.flex[i]);
+      maxFlex[i] = max(maxFlex[i], p.flex[i]);
+    }
+  }
 }
 
 String classifyRules() {
@@ -366,10 +384,17 @@ String classifyRules() {
   float rangeY = maxY - minY;
   float rangeZ = maxZ - minZ;
 
+  int maxFlexSpan = 0;
+  for (int i = 0; i < 5; i++) {
+    int span = maxFlex[i] - minFlex[i];
+    if (span > maxFlexSpan) maxFlexSpan = span;
+  }
+
   if (rangeX > 0.70 && rangeY > 0.40 && rangeZ > 0.50) return "Hello";
   if (rangeY > 0.65 && rangeY > rangeX * 1.15 && rangeY > rangeZ * 1.15) return "I am";
-  if (rangeX < 0.30 && rangeY < 0.30 && rangeZ < 0.30) return "Reem";
   if (rangeZ > 0.70 && rangeX > 0.25 && rangeZ > rangeY) return "Thanks";
+  if (maxFlexSpan > 220 && rangeX < 0.40 && rangeY < 0.40) return "Mohamed";
+  if (rangeX < 0.30 && rangeY < 0.30 && rangeZ < 0.30) return "Reem";
   return "Unknown";
 }
 
@@ -378,19 +403,34 @@ void standaloneStep(const Packet &p) {
   unsigned long now = p.ms;
   float movement = sqrt(d.gyroX * d.gyroX + d.gyroY * d.gyroY + d.gyroZ * d.gyroZ);
 
+  int flexMotion = 0;
+  if (p.hasFlex) {
+    if (hasPrevFlex) {
+      for (int i = 0; i < 5; i++) {
+        int delta = abs(p.flex[i] - prevFlex[i]);
+        if (delta > flexMotion) flexMotion = delta;
+      }
+    }
+    for (int i = 0; i < 5; i++) prevFlex[i] = p.flex[i];
+    hasPrevFlex = true;
+  }
+
+  bool moving = (movement > MOVEMENT_START) || (flexMotion > FLEX_START_DELTA);
+  bool still = (movement < MOVEMENT_END) && (flexMotion < FLEX_END_DELTA);
+
   if (!gestureActive) {
-    if (now >= cooldownUntil && movement > MOVEMENT_START) {
+    if (now >= cooldownUntil && moving) {
       gestureActive = true;
       gestureStart = now;
       quietSince = 0;
-      resetGesture(d);
+      resetGesture(p);
     }
     return;
   }
 
-  trackGesture(d);
+  trackGesture(p);
 
-  if (movement < MOVEMENT_END) {
+  if (still) {
     if (quietSince == 0) quietSince = now;
   } else {
     quietSince = 0;
@@ -446,9 +486,11 @@ void setup() {
 }
 
 void loop() {
-  // Auto-reconnect Wi-Fi if lost
-  if (WiFi.status() != WL_CONNECTED && millis() - lastWifiTry > WIFI_RETRY_MS) {
-    connectWiFi();
+  // Retry Wi-Fi quietly in background ONLY when idle, no USB host is connected,
+  // and no gesture/LCD result is active — never overwrite the LCD with "Connecting..."!
+  if (!hostConnected() && !gestureActive && resultUntil == 0 &&
+      WiFi.status() != WL_CONNECTED && millis() - lastWifiTry > WIFI_RETRY_MS) {
+    connectWiFi(false);
   }
 
   ensureMqtt();
