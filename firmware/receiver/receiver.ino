@@ -26,6 +26,7 @@
 //   I,<text>                                          info message
 
 #include <WiFi.h>
+#include <WiFiUdp.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <Wire.h>
@@ -42,6 +43,7 @@
 
 #define WIFI_CONNECT_TIMEOUT_MS 6000
 #define MQTT_RETRY_MS 2000
+#define UDP_CMD_PORT 4210
 
 #define MQTT_TOPIC_CMD "signspeaker/receiver/cmd"
 #define MQTT_TOPIC_STATUS "signspeaker/receiver/status"
@@ -181,6 +183,10 @@ void showResult(const String &word) {
 // ---------- Wi-Fi + MQTT ----------
 
 WiFiClient net;
+WiFiUDP udp;
+bool udpStarted = false;
+IPAddress learnedBrokerIp;
+bool hasLearnedBroker = false;
 PubSubClient mqtt(net);
 String mqttClientId;
 unsigned long lastMqttTry = 0;
@@ -241,7 +247,12 @@ bool connectWiFi(bool showOnLcd) {
   if (WiFi.status() == WL_CONNECTED) {
     if (best) currentMqttHost = best->mqttHost;
     net.setNoDelay(true);
-    mqtt.setServer(currentMqttHost, MQTT_PORT);
+    if (hasLearnedBroker) mqtt.setServer(learnedBrokerIp, MQTT_PORT);
+    else mqtt.setServer(currentMqttHost, MQTT_PORT);
+    if (!udpStarted) {
+      udp.begin(UDP_CMD_PORT);
+      udpStarted = true;
+    }
     Serial.printf("I,Wi-Fi connected, IP %s, channel %d, broker %s\n",
                   WiFi.localIP().toString().c_str(), WiFi.channel(), currentMqttHost);
     if (showOnLcd) {
@@ -313,6 +324,28 @@ void handleCommand(const String &line) {
     statusLine2 = bar >= 0 ? rest.substring(bar + 1) : "";
     if (millis() >= resultUntil) lcdLines(statusLine1, statusLine2);
   }
+}
+
+void readUdpCommands() {
+  if (!udpStarted || WiFi.status() != WL_CONNECTED) return;
+  int packetSize = udp.parsePacket();
+  if (packetSize <= 0) return;
+  char buf[96];
+  int len = udp.read(buf, sizeof(buf) - 1);
+  if (len <= 0) return;
+  buf[len] = '\0';
+  String line(buf);
+  line.trim();
+  if (line.length() == 0) return;
+
+  // Auto-learn the laptop's real IP from UDP packets so MQTT connects even if DHCP changed the IP
+  IPAddress senderIp = udp.remoteIP();
+  if (senderIp != IPAddress(0, 0, 0, 0) && (!hasLearnedBroker || learnedBrokerIp != senderIp)) {
+    learnedBrokerIp = senderIp;
+    hasLearnedBroker = true;
+    if (!mqtt.connected()) mqtt.setServer(learnedBrokerIp, MQTT_PORT);
+  }
+  handleCommand(line);
 }
 
 void readSerialCommands() {
@@ -501,6 +534,7 @@ void loop() {
 
   ensureMqtt();
   mqtt.loop();
+  readUdpCommands();
   readSerialCommands();
 
   // Active status heartbeat to broker every 3s: ensures keepalive never expires

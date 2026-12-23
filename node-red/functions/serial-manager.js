@@ -38,6 +38,23 @@ if (!st) {
 if (!st.mqtt.receiver) st.mqtt.receiver = 'unknown';
 
 const RX_CMD = 'signspeaker/receiver/cmd';
+const UDP_CMD_PORT = 4210;
+
+// Broadcast LCD & heartbeat commands over LAN UDP so the wireless Receiver LCD
+// receives laptop words immediately even if the laptop's IP changed or MQTT is offline.
+let udpSock = context.get('udpSock');
+if (!udpSock && typeof dgram !== 'undefined') {
+    try {
+        udpSock = dgram.createSocket('udp4');
+        udpSock.on('error', () => { });
+        udpSock.bind(0, () => {
+            try { udpSock.setBroadcast(true); } catch (e) { }
+        });
+        context.set('udpSock', udpSock);
+    } catch (e) {
+        udpSock = null;
+    }
+}
 
 function receiverOnline() {
     if (st.mqtt.link !== 'connected') return false;
@@ -134,6 +151,12 @@ function write(line) {
     }
     if (st.port && st.port.isOpen) st.port.write(line + '\n');
     if (st.mqtt.link === 'connected') node.send([null, null, { topic: RX_CMD, payload: line }]);
+    if (udpSock) {
+        try {
+            const buf = Buffer.from(line, 'utf8');
+            udpSock.send(buf, 0, buf.length, UDP_CMD_PORT, '255.255.255.255');
+        } catch (e) { }
+    }
 }
 
 // ---------- simulator: synthetic glove data for testing without hardware ----------
@@ -321,8 +344,8 @@ switch (msg.topic) {
         st.count = 0;
         st.rateAt = now;
         // Heartbeat = "the laptop is handling recognition", so the receiver stops its own
-        // rules. Keep alive whenever a port is open or MQTT broker is connected.
-        if (st.port || st.mqtt.link === 'connected') write('H');
+        // standalone rules (Hello/Reem/Thanks). Broadcast over USB, MQTT, and LAN UDP.
+        write('H');
         if (now - st.lcdAt > 4500 && st.statusLcd) st.lcd = st.statusLcd;
         if (st.mqtt.receiver === 'online' && st.mqtt.lastRx && (now - st.mqtt.lastRx > 20000)) {
             st.mqtt.receiver = 'unknown';
