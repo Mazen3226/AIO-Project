@@ -200,11 +200,13 @@ String linkLine() {
   return "Waiting...";
 }
 
-bool connectWiFi(bool showOnLcd = true) {
+bool connectWiFi(bool showOnLcd) {
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);  // modem sleep drops ESP-NOW packets
+  WiFi.setTxPower(WIFI_POWER_15dBm);  // avoid brownout reboot when Wi-Fi + LCD backlight start together
+  WiFi.setSleep(false);               // modem sleep drops ESP-NOW packets
   WiFi.setAutoReconnect(true);
-  WiFi.disconnect();
+  WiFi.disconnect(false);
+  delay(100);
 
   if (showOnLcd) lcdLines("SignSpeaker", "Scanning Wi-Fi..");
   int found = WiFi.scanNetworks();
@@ -459,7 +461,7 @@ void setup() {
   lcd.backlight();
   lcdLines("SignSpeaker", "Starting...");
 
-  connectWiFi();
+  connectWiFi(true);
 
   if (esp_now_init() != ESP_OK) {
     lcdLines("ESP-NOW", "init failed");
@@ -469,6 +471,10 @@ void setup() {
   }
 
   esp_now_register_recv_cb(onDataRecv);
+
+  // Immediately leave "Starting..." screen once ESP-NOW is ready
+  statusLine2 = linkLine();
+  lcdLines(statusLine1, statusLine2);
 
   mqttClientId = "signspeaker-receiver-" + WiFi.macAddress();
   mqttClientId.replace(":", "");

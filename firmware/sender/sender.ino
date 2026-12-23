@@ -108,9 +108,11 @@ const char *wifiReasonText(int r) {
 // that network's broker IP. Returns true when connected.
 bool connectWiFi() {
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);  // lower, steadier latency for 25 messages/s
+  WiFi.setTxPower(WIFI_POWER_15dBm);  // avoid brownout dips on battery/USB power
+  WiFi.setSleep(false);               // lower, steadier latency for 25 messages/s
   WiFi.setAutoReconnect(true);
-  WiFi.disconnect();
+  WiFi.disconnect(false);
+  delay(100);
 
   Serial.println("Wi-Fi: scanning...");
   int found = WiFi.scanNetworks();
