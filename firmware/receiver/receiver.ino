@@ -146,7 +146,7 @@ bool popPacket(Packet &p) {
 String statusLine1 = "SignSpeaker";
 String statusLine2 = "Waiting...";
 unsigned long resultUntil = 0;
-const unsigned long RESULT_TIME = 2000;
+const unsigned long RESULT_TIME = 4500;
 
 void lcdLines(String l1, String l2) {
   l1 = l1.substring(0, 16);
